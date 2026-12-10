@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  Store,
 } from 'lucide-react';
 import { dashboardApi } from '../../api/dashboardApi';
 import { notificationsApi } from '../../api/notificationsApi';
@@ -148,6 +149,11 @@ export function Sidebar({
             <NavLink to="/admin/users" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Users' : undefined}>
               <Users className="w-4 h-4 shrink-0" />
               {!isCollapsed && <span>Users</span>}
+            </NavLink>
+
+            <NavLink to="/admin/shop-requests" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Shop Requests' : undefined}>
+              <Store className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>Shop Requests</span>}
             </NavLink>
 
             <NavLink to="/admin/products" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Products' : undefined}>

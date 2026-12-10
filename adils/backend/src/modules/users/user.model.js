@@ -74,6 +74,24 @@ const userSchema = new mongoose.Schema(
       enum: ['light', 'dark', 'system'],
       default: 'system',
     },
+    shop: {
+      type: new mongoose.Schema(
+        {
+          name: { type: String, trim: true, required: true },
+          address: { type: String, trim: true, required: true },
+          description: { type: String, trim: true, default: '' },
+          logo: { type: String, default: '' },
+          status: {
+            type: String,
+            enum: ['pending', 'approved', 'rejected', 'suspended'],
+            default: 'pending',
+          },
+          rejectionReason: { type: String, trim: true, default: '' },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
   },
   {
     timestamps: true,

@@ -15,12 +15,14 @@ export const createProduct = asyncHandler(async (req, res) => {
 });
 
 export const getProducts = asyncHandler(async (req, res) => {
-  const productsData = await ProductService.getAllProducts(req.query);
+  const canSeeHiddenProducts = ['admin', 'staff'].includes(req.user?.role);
+  const productsData = await ProductService.getAllProducts(req.query, canSeeHiddenProducts);
   res.status(200).json(new ApiResponse(200, productsData, 'Products retrieved successfully'));
 });
 
 export const getProductById = asyncHandler(async (req, res) => {
-  const product = await ProductService.getProductById(req.params.id);
+  const canSeeHiddenProducts = ['admin', 'staff'].includes(req.user?.role);
+  const product = await ProductService.getProductById(req.params.id, canSeeHiddenProducts);
   res.status(200).json(new ApiResponse(200, product, 'Product retrieved successfully'));
 });
 

@@ -16,9 +16,13 @@ export class ProductService {
     return await Product.create(productData);
   }
 
-  static async getAllProducts(queryParams) {
+  static async getAllProducts(queryParams, includeHiddenShopProducts = false) {
     const { page, limit, skip, sort } = getPagination(queryParams);
     const filter = {};
+
+    if (!includeHiddenShopProducts) {
+      filter.$nor = [{ shopOwner: { $exists: true, $ne: null }, isHidden: true }];
+    }
 
     if (queryParams.category && queryParams.category !== 'All') {
       if (queryParams.category === 'Bread' || queryParams.category === 'Breads') {
@@ -58,9 +62,12 @@ export class ProductService {
     return getPagingData(products, page, limit, totalItems);
   }
 
-  static async getProductById(productId) {
+  static async getProductById(productId, includeHiddenShopProducts = false) {
     const product = await Product.findById(productId);
-    if (!product) {
+    if (
+      !product ||
+      (!includeHiddenShopProducts && product.shopOwner && product.isHidden)
+    ) {
       throw new ApiError(404, 'Product not found');
     }
     return product;

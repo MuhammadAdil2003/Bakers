@@ -24,6 +24,7 @@ import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
+import { ShopRequestsPage } from './pages/ShopRequestsPage';
 
 export default function App() {
   return (
@@ -50,6 +51,7 @@ export default function App() {
               {/* Users */}
               <Route path="users" element={<UsersPage />} />
               <Route path="users/:id" element={<UserDetailPage />} />
+              <Route path="shop-requests" element={<ShopRequestsPage />} />
 
               {/* Products */}
               <Route path="products" element={<ProductsPage />} />

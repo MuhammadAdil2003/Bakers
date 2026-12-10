@@ -13,6 +13,8 @@ import enrollmentRoutes from '../modules/enrollments/enrollment.routes.js';
 import paymentRoutes from '../modules/payments/payment.routes.js';
 import categoryRoutes from '../modules/categories/category.routes.js';
 import cartRoutes from '../modules/cart/cart.routes.js';
+import shopOwnerRoutes from '../modules/shop-owner/shop-owner.routes.js';
+import shopOwnerAdminRoutes from '../modules/shop-owner/shop-owner.admin.routes.js';
 
 const router = express.Router();
 
@@ -31,6 +33,8 @@ router.use('/enrollments', enrollmentRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/categories', categoryRoutes);
 router.use('/cart', cartRoutes);
+router.use('/shop-owner', shopOwnerRoutes);
+router.use('/admin/shop-owners', shopOwnerAdminRoutes);
 
 export default router;
 

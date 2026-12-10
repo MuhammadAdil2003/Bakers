@@ -2,6 +2,7 @@ export const ROLES = {
   USER: 'user',
   ADMIN: 'admin',
   STAFF: 'staff',
+  SHOP_OWNER: 'shop_owner',
 };
 
 export const ORDER_STATUS = {

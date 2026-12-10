@@ -34,6 +34,16 @@ const orderItemSchema = new mongoose.Schema({
     type: String,
     default: 'Sarah Kim',
   },
+  shopOwner: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
+  ownerStatus: {
+    type: String,
+    enum: Object.values(ORDER_STATUS),
+    default: undefined,
+  },
 });
 
 const orderSchema = new mongoose.Schema(

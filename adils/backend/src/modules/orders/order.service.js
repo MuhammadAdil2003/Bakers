@@ -2,6 +2,7 @@ import { Order } from './order.model.js';
 import { Product } from '../products/product.model.js';
 import { Cart } from '../cart/cart.model.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { ORDER_STATUS } from './order.constants.js';
 import { getPagination, getPagingData } from '../../utils/pagination.js';
 
 export class OrderService {
@@ -19,14 +20,15 @@ export class OrderService {
       }
 
       if (dbProduct) {
-        if (!dbProduct.isAvailable) {
+        if (!dbProduct.isAvailable || dbProduct.isHidden) {
           throw new ApiError(400, `Product is currently unavailable: ${dbProduct.name}`);
         }
         if (dbProduct.stock < quantity) {
           throw new ApiError(400, `Insufficient stock for product: ${dbProduct.name}`);
         }
 
-        const unitPrice = dbProduct.price;
+        const discount = Math.min(100, Math.max(0, dbProduct.discount || 0));
+        const unitPrice = Number((dbProduct.price * (1 - discount / 100)).toFixed(2));
         const itemTotal = unitPrice * quantity;
         subtotal += itemTotal;
 
@@ -39,6 +41,8 @@ export class OrderService {
           price: unitPrice,
           image: dbProduct.image || (dbProduct.images && dbProduct.images[0]) || '',
           baker: dbProduct.bakerName || 'Sarah Kim',
+          shopOwner: dbProduct.shopOwner || null,
+          ownerStatus: dbProduct.shopOwner ? ORDER_STATUS.PENDING : undefined,
         });
       } else {
         // Fallback for custom or catalog items provided by frontend

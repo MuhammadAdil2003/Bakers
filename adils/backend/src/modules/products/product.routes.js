@@ -6,14 +6,17 @@ import {
   updateProduct,
   deleteProduct,
 } from './product.controller.js';
-import { protect } from '../../middlewares/auth.middleware.js';
+import { optionalAuth, protect } from '../../middlewares/auth.middleware.js';
 import { authorize } from '../../middlewares/role.middleware.js';
 import { ROLES } from '../../utils/constants.js';
+import { getProductReviews, createProductReview } from '../reviews/review.controller.js';
 
 const router = express.Router();
 
-router.get('/', getProducts);
-router.get('/:id', getProductById);
+router.get('/', optionalAuth, getProducts);
+router.get('/:id/reviews', getProductReviews);
+router.post('/:id/reviews', protect, createProductReview);
+router.get('/:id', optionalAuth, getProductById);
 
 // Admin / Staff protected routes
 router.post('/', protect, authorize(ROLES.ADMIN, ROLES.STAFF), createProduct);
