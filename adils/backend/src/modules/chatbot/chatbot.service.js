@@ -10,6 +10,8 @@ import {
   FIXED_ABSTENTION_MESSAGE,
 } from './chatbot.policy.js';
 import { Recipe, BakingKnowledge } from '../knowledge/knowledge.model.js';
+import { Product } from '../products/product.model.js';
+import { Course } from '../courses/course.model.js';
 import { retrieveApprovedEvidence } from './chatbot.retrieval.js';
 import { generateWithLocalLlama } from '../../providers/local-llm.provider.js';
 import { validateGeneratedAnswer } from './chatbot.validation.js';
@@ -119,8 +121,78 @@ export async function handleChatMessage({ userId, conversationId, message, reque
     };
   }
 
+  // Dynamic MongoDB lookup for Courses
+  if (/\b(course|courses|class|classes|learn|training)\b/i.test(message)) {
+    const courses = await Course.find({ isPublished: { $ne: false } })
+      .select('title price level duration description')
+      .limit(15)
+      .lean();
+    const lines = courses.length
+      ? ['Available Baking Courses:', ...courses.map((c) => `• ${c.title}${c.price != null ? ` — Rs. ${c.price}` : ''}${c.level ? ` (${c.level})` : ''}`)]
+      : [FIXED_ABSTENTION_MESSAGE];
+    const reply = lines.join('\n');
+    const assistantMsg = await ChatMessage.create({
+      conversation_id: conv._id,
+      user_id: userId,
+      role: 'assistant',
+      text: reply,
+      language: policy.language,
+      intent: 'courses_lookup',
+      policy_rule: 'R8',
+      status: courses.length ? 'answered' : 'abstained',
+      request_id: requestId,
+    });
+    return {
+      request_id: requestId,
+      conversation_id: String(conv._id),
+      message_id: String(assistantMsg._id),
+      status: assistantMsg.status,
+      language: policy.language,
+      policy_rule: 'R8',
+      answer: reply,
+      citations: [],
+      tutorial_links: [],
+      created_at: assistantMsg.createdAt,
+    };
+  }
+
+  // Dynamic MongoDB lookup for Cake Prices / Products
+  if (/\b(price|prices|cost|rate|rates|buy|order|menu)\b/i.test(message)) {
+    const products = await Product.find({ isActive: { $ne: false } })
+      .select('name price category description')
+      .limit(20)
+      .lean();
+    const lines = products.length
+      ? ['Available Cakes & Prices:', ...products.map((p) => `• ${p.name}${p.price != null ? ` — Rs. ${p.price}` : ''}`)]
+      : [FIXED_ABSTENTION_MESSAGE];
+    const reply = lines.join('\n');
+    const assistantMsg = await ChatMessage.create({
+      conversation_id: conv._id,
+      user_id: userId,
+      role: 'assistant',
+      text: reply,
+      language: policy.language,
+      intent: 'product_price_lookup',
+      policy_rule: 'R3',
+      status: products.length ? 'answered' : 'abstained',
+      request_id: requestId,
+    });
+    return {
+      request_id: requestId,
+      conversation_id: String(conv._id),
+      message_id: String(assistantMsg._id),
+      status: assistantMsg.status,
+      language: policy.language,
+      policy_rule: 'R3',
+      answer: reply,
+      citations: [],
+      tutorial_links: [],
+      created_at: assistantMsg.createdAt,
+    };
+  }
+
   // Handle "which recipes do you have / list recipes" directly from MongoDB
-  if (/(which|what|list|show|all)\s+.*(recipes|recpies|baking)/i.test(message) && /(have|available|currently|currennlty|list|show)/i.test(message)) {
+  if (/(which|what|list|show|all)\s+.*(recipes|recpies|cakes|baking)/i.test(message) && /(have|available|currently|currennlty|list|show|info)/i.test(message)) {
     const [pubRecipes, pubArticles] = await Promise.all([
       Recipe.find({ status: 'PUBLISHED' }).select('title category_id language').limit(25).lean(),
       BakingKnowledge.find({ status: 'PUBLISHED' }).select('title').limit(15).lean(),

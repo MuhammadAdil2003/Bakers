@@ -6,6 +6,8 @@ import {
   TutorialLink,
   BakingKnowledge,
 } from '../knowledge/knowledge.model.js';
+import { Product } from '../products/product.model.js';
+import { Course } from '../courses/course.model.js';
 import {
   embedText,
   normalizeForEmbedding,
@@ -160,7 +162,7 @@ async function semanticSearchLance(queryVec, limit = 20) {
   if (!Array.isArray(queryVec) || queryVec.length !== EMBEDDING_DIMENSIONS) {
     throw new Error(`Invalid query embedding dimensions: expected ${EMBEDDING_DIMENSIONS}`);
   }
-  const MIN_SIMILARITY = Number(process.env.MIN_VECTOR_SCORE || 0.55);
+  const MIN_SIMILARITY = Number(process.env.MIN_VECTOR_SCORE || 0.42);
   const hits = await searchVectors(queryVec, { limit, status: 'PUBLISHED', visibility: 'public' });
 
   return hits
@@ -316,6 +318,47 @@ export async function retrieveApprovedEvidence({ query, topK = 5 }) {
 
   // Layer 7: Contradiction detection
   const conflicts = detectContradictions(verifiedList);
+
+  // Also include matching MongoDB Products & Courses as live RAG evidence
+  const tokens = extractMeaningfulTokens(queryNorm);
+  if (tokens.length > 0) {
+    const tokenRegex = new RegExp(tokens.map(escapeRegex).join('|'), 'i');
+    const [products, courses] = await Promise.all([
+      Product.find({ isActive: { $ne: false }, $or: [{ name: tokenRegex }, { category: tokenRegex }, { description: tokenRegex }] })
+        .select('name price category description')
+        .limit(5)
+        .lean(),
+      Course.find({ isPublished: { $ne: false }, $or: [{ title: tokenRegex }, { description: tokenRegex }] })
+        .select('title price level description')
+        .limit(5)
+        .lean(),
+    ]);
+
+    if (products.length > 0) {
+      allChunks.unshift({
+        chunk_id: 'live:products',
+        entity_type: 'product',
+        entity_id: products[0]._id,
+        version_id: products[0]._id,
+        title: 'Store Cakes & Products',
+        section: 'Catalog',
+        text: products.map((p) => `${p.name} - Rs. ${p.price}${p.description ? `: ${p.description}` : ''}`).join('\n'),
+        rrfScore: 1.0,
+      });
+    }
+    if (courses.length > 0) {
+      allChunks.unshift({
+        chunk_id: 'live:courses',
+        entity_type: 'course',
+        entity_id: courses[0]._id,
+        version_id: courses[0]._id,
+        title: 'Baking Courses',
+        section: 'Courses',
+        text: courses.map((c) => `${c.title} - Rs. ${c.price || 0}${c.level ? ` (${c.level})` : ''}`).join('\n'),
+        rrfScore: 1.0,
+      });
+    }
+  }
 
   return {
     chunks: allChunks,
