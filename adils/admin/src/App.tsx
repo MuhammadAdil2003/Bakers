@@ -25,6 +25,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { ShopRequestsPage } from './pages/ShopRequestsPage';
+import { KnowledgeBasePage } from './pages/KnowledgeBasePage';
 
 export default function App() {
   return (
@@ -52,6 +53,7 @@ export default function App() {
               <Route path="users" element={<UsersPage />} />
               <Route path="users/:id" element={<UserDetailPage />} />
               <Route path="shop-requests" element={<ShopRequestsPage />} />
+              <Route path="knowledge-base" element={<KnowledgeBasePage />} />
 
               {/* Products */}
               <Route path="products" element={<ProductsPage />} />

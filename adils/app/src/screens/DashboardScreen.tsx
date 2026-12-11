@@ -1,4 +1,5 @@
 import AICalculatorScreen from '@/screens/AICalculatorScreen';
+import AIChatbotScreen from '@/screens/AIChatbotScreen';
 import CartScreen from '@/screens/CartScreen';
 import CoursesScreen from '@/screens/CoursesScreen';
 import CustomizeScreen from '@/screens/CustomizeScreen';
@@ -511,24 +512,22 @@ export default function DashboardScreen({ onLogout, onNavigateDetails }: Dashboa
         })}
       </View>
 
-      {/* Floating Action AI Button */}
-      {activeTab !== 'home' && (
-        <Pressable
-          onPress={() => setIsCalculatorVisible(true)}
-          style={[styles.floatingAiButton, { bottom: 96 + insets.bottom }]}
-        >
-          <Sparkles size={24} color="#ffffff" fill="#ffffff" />
-        </Pressable>
-      )}
+      {/* Floating Action AI Chatbot Button (visible on Home & all tabs) */}
+      <Pressable
+        onPress={() => setIsCalculatorVisible(true)}
+        style={[styles.floatingAiButton, { bottom: 96 + insets.bottom }]}
+      >
+        <Sparkles size={24} color="#ffffff" fill="#ffffff" />
+      </Pressable>
 
-      {/* AI Ingredient Calculator Modal */}
+      {/* AI RAG Chatbot Modal */}
       <Modal
         visible={isCalculatorVisible}
         animationType="slide"
         presentationStyle="fullScreen"
         onRequestClose={() => setIsCalculatorVisible(false)}
       >
-        <AICalculatorScreen onClose={() => setIsCalculatorVisible(false)} />
+        <AIChatbotScreen onClose={() => setIsCalculatorVisible(false)} />
       </Modal>
 
       {/* Payment Success Modal */}

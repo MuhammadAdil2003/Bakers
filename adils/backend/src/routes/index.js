@@ -15,6 +15,8 @@ import categoryRoutes from '../modules/categories/category.routes.js';
 import cartRoutes from '../modules/cart/cart.routes.js';
 import shopOwnerRoutes from '../modules/shop-owner/shop-owner.routes.js';
 import shopOwnerAdminRoutes from '../modules/shop-owner/shop-owner.admin.routes.js';
+import knowledgeRoutes from '../modules/knowledge/knowledge.routes.js';
+import chatbotRoutes from '../modules/chatbot/chatbot.routes.js';
 
 const router = express.Router();
 
@@ -35,6 +37,8 @@ router.use('/categories', categoryRoutes);
 router.use('/cart', cartRoutes);
 router.use('/shop-owner', shopOwnerRoutes);
 router.use('/admin/shop-owners', shopOwnerAdminRoutes);
+router.use('/admin/kb', knowledgeRoutes);
+router.use('/', chatbotRoutes);
 
 export default router;
 

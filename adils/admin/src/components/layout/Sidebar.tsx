@@ -9,6 +9,7 @@ import {
   GraduationCap,
   BookOpenCheck,
   Calculator,
+  BookOpen,
   Image as ImageIcon,
   Bell,
   Settings,
@@ -212,6 +213,10 @@ export function Sidebar({
             <NavLink to="/admin/calculator" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Calculator' : undefined}>
               <Calculator className="w-4 h-4 shrink-0" />
               {!isCollapsed && <span>Calculator</span>}
+            </NavLink>
+            <NavLink to="/admin/knowledge-base" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Knowledge Base' : undefined}>
+              <BookOpen className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>Knowledge Base</span>}
             </NavLink>
 
             <NavLink to="/admin/media" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Media' : undefined}>
