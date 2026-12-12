@@ -20,12 +20,12 @@ const knowledgeSourceSchema = new Schema(
   {
     type: {
       type: String,
-      enum: ['recipe', 'tutorial', 'troubleshooting', 'baking_reference', 'substitution', 'pdf', 'docx', 'html'],
+      enum: ['recipe', 'tutorial', 'troubleshooting', 'baking_reference', 'substitution', 'pdf', 'docx', 'html', 'json_import'],
       required: true,
     },
     title: { type: String, required: true, trim: true },
     storage_uri: { type: String, trim: true },
-    source_format: { type: String, enum: ['structured', 'pdf', 'docx', 'html', 'text'], default: 'structured' },
+    source_format: { type: String, enum: ['structured', 'pdf', 'docx', 'html', 'text', 'json'], default: 'structured' },
     checksum: { type: String, trim: true },
     owner_uid: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     visibility: { type: String, enum: ['public', 'authenticated', 'admin'], default: 'public' },
@@ -41,8 +41,11 @@ const ingredientSchema = new Schema(
     position: { type: Number, required: true },
     name: { type: String, required: true, trim: true },
     canonical_ingredient_id: { type: String, trim: true },
-    quantity: { type: Number, required: true, min: 0 },
-    unit: { type: String, required: true, trim: true },
+    // quantity/unit may be omitted only when raw_text keeps the source line verbatim
+    // (e.g. "handful dried chips, for decoration" from a PDF).
+    quantity: { type: Number, min: 0, required: function requireQuantity() { return !this.raw_text; } },
+    unit: { type: String, trim: true, required: function requireUnit() { return !this.raw_text; } },
+    raw_text: { type: String, trim: true },
     preparation_note: { type: String, trim: true },
     optional: { type: Boolean, default: false },
     group_name: { type: String, trim: true },
@@ -116,6 +119,8 @@ const recipeVersionSchema = new Schema(
     source_id: { type: Schema.Types.ObjectId, ref: 'KnowledgeSource' },
     notes: { type: String, trim: true },
     provenance: { type: String, trim: true },
+    // Set for drafts produced by PDF extraction: { method, confidence, warnings[], page_start, page_end, file_sha256 }.
+    extraction: { type: Schema.Types.Mixed },
     status: { type: String, enum: KB_STATES, default: 'DRAFT', index: true },
     rejection_reason: { type: String, trim: true },
     checksum: { type: String, required: true },
@@ -161,6 +166,8 @@ const bakingKnowledgeSchema = new Schema(
     tags: [{ type: String, trim: true }],
     source_id: { type: Schema.Types.ObjectId, ref: 'KnowledgeSource' },
     source_page_or_section: { type: String, trim: true },
+    // Set for drafts produced by PDF extraction: { method, confidence, warnings[], page_start, page_end, file_sha256 }.
+    extraction: { type: Schema.Types.Mixed },
     status: { type: String, enum: KB_STATES, default: 'DRAFT' },
     version_number: { type: Number, default: 1 },
     checksum: { type: String },
@@ -185,7 +192,7 @@ const knowledgeChunkSchema = new Schema(
     content_type: { type: String, required: true },
     category: { type: String },
     language: { type: String, enum: SUPPORTED_LANGUAGES, required: true },
-    visibility: { type: String, enum: ['public', 'authenticated', 'admin'], default: 'public' },
+    visibility: { type: String, enum: ['public', 'authenticated', 'enrolled', 'admin'], default: 'public' },
     status: { type: String, enum: ['STAGING', 'PUBLISHED', 'RETIRED'], default: 'STAGING', index: true },
     text: { type: String, required: true },
     normalized_text: { type: String, required: true },

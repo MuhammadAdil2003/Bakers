@@ -9,6 +9,7 @@ export const config = {
     secret: process.env.JWT_SECRET || 'fallback_secret',
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
+  cnicEncryptionKey: process.env.CNIC_ENCRYPTION_KEY,
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,
     apiKey: process.env.CLOUDINARY_API_KEY,

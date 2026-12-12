@@ -69,6 +69,14 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    stripeCustomerId: {
+      type: String,
+      select: false,
+    },
+    cnicEncrypted: {
+      type: String,
+      select: false,
+    },
     theme: {
       type: String,
       enum: ['light', 'dark', 'system'],

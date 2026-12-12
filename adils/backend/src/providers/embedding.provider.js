@@ -10,6 +10,10 @@ async function getExtractor() {
   if (!extractorPromise) {
     extractorPromise = pipeline('feature-extraction', EMBEDDING_MODEL_NAME, {
       dtype: 'q8',
+    }).catch((err) => {
+      // Do not cache a failed load (e.g. an interrupted model download): the next call retries.
+      extractorPromise = null;
+      throw err;
     });
   }
   return extractorPromise;

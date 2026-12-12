@@ -36,6 +36,21 @@ export const createPaymentIntent = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, { clientSecret: paymentIntent.client_secret, paymentIntentId: paymentIntent.id }, 'Payment Intent created successfully'));
 });
 
+export const createPaymentSetupIntent = asyncHandler(async (req, res) => {
+  const result = await PaymentService.createPaymentSetupIntent(req.user._id);
+  res.status(200).json(new ApiResponse(200, result, 'Payment setup started'));
+});
+
+export const getSavedPaymentMethods = asyncHandler(async (req, res) => {
+  const methods = await PaymentService.getSavedPaymentMethods(req.user._id);
+  res.status(200).json(new ApiResponse(200, methods, 'Payment methods retrieved'));
+});
+
+export const removeSavedPaymentMethod = asyncHandler(async (req, res) => {
+  await PaymentService.removeSavedPaymentMethod(req.user._id, req.params.id);
+  res.status(200).json(new ApiResponse(200, null, 'Payment method removed'));
+});
+
 export const createCheckoutSession = asyncHandler(async (req, res) => {
   const { successUrl, cancelUrl } = req.body;
   const { amount, metadata, productName } = await resolvePayment(req);

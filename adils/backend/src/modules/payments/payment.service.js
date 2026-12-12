@@ -5,12 +5,105 @@ import { Enrollment } from '../courses/enrollment.model.js';
 import { Course } from '../courses/course.model.js';
 import { Product } from '../products/product.model.js';
 import { Cart } from '../cart/cart.model.js';
+import { User } from '../users/user.model.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_fake_key_for_sandbox', {
   apiVersion: '2023-10-16',
 });
 
 export class PaymentService {
+  static async createPaymentSetupIntent(userId) {
+    const user = await User.findById(userId).select('+stripeCustomerId');
+    if (!user) {
+      throw new ApiError(404, 'User not found');
+    }
+
+    try {
+      if (!user.stripeCustomerId) {
+        const customer = await stripe.customers.create({
+          email: user.email,
+          name: user.name,
+          phone: user.phone || undefined,
+          metadata: { userId: user._id.toString() },
+        });
+        user.stripeCustomerId = customer.id;
+        await user.save();
+      } else {
+        await stripe.customers.update(user.stripeCustomerId, {
+          email: user.email,
+          name: user.name,
+          phone: user.phone || '',
+        });
+      }
+
+      const setupIntent = await stripe.setupIntents.create({
+        customer: user.stripeCustomerId,
+        payment_method_types: ['card'],
+        usage: 'off_session',
+      });
+      const ephemeralKey = await stripe.ephemeralKeys.create(
+        { customer: user.stripeCustomerId },
+        { apiVersion: '2023-10-16' },
+      );
+      return {
+        clientSecret: setupIntent.client_secret,
+        customerId: user.stripeCustomerId,
+        customerEphemeralKeySecret: ephemeralKey.secret,
+      };
+    } catch (error) {
+      throw new ApiError(502, `Stripe error: ${error.message}`);
+    }
+  }
+
+  static async getSavedPaymentMethods(userId) {
+    const user = await User.findById(userId).select('+stripeCustomerId');
+    if (!user) {
+      throw new ApiError(404, 'User not found');
+    }
+    if (!user.stripeCustomerId) {
+      return [];
+    }
+
+    try {
+      const methods = await stripe.paymentMethods.list({
+        customer: user.stripeCustomerId,
+        type: 'card',
+      });
+      return methods.data.map((method) => ({
+        id: method.id,
+        brand: method.card.brand.toUpperCase(),
+        last4: method.card.last4,
+        expMonth: method.card.exp_month,
+        expYear: method.card.exp_year,
+      }));
+    } catch (error) {
+      throw new ApiError(502, `Stripe error: ${error.message}`);
+    }
+  }
+
+  static async removeSavedPaymentMethod(userId, paymentMethodId) {
+    const user = await User.findById(userId).select('+stripeCustomerId');
+    if (!user) {
+      throw new ApiError(404, 'User not found');
+    }
+    if (!user.stripeCustomerId) {
+      throw new ApiError(404, 'Payment method not found');
+    }
+
+    try {
+      const paymentMethod = await stripe.paymentMethods.retrieve(paymentMethodId);
+      if (paymentMethod.customer !== user.stripeCustomerId) {
+        throw new ApiError(404, 'Payment method not found');
+      }
+      await stripe.paymentMethods.detach(paymentMethodId);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      throw new ApiError(502, `Stripe error: ${error.message}`);
+    }
+  }
+
   /**
    * For course purchases the price is ALWAYS taken from the database,
    * never from the client. Also verifies the enrollment belongs to the user.

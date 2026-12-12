@@ -68,6 +68,9 @@ interface CourseItem {
 interface CoursesScreenProps {
   /** Bumped by the parent after a payment is verified so the list re-fetches */
   refreshKey?: number;
+  /** Course to open as soon as the list is loaded (e.g. tapped in the AI chat). */
+  openCourseId?: string | null;
+  onCourseOpened?: () => void;
 }
 
 const FALLBACK_IMAGE =
@@ -129,7 +132,7 @@ const getEffectiveLessons = (course: CourseItem | null): Lesson[] => {
   ];
 };
 
-export default function CoursesScreen({ refreshKey = 0 }: CoursesScreenProps) {
+export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onCourseOpened }: CoursesScreenProps) {
   const setToastMessage = useAppStore((s) => s.setToastMessage);
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
@@ -221,6 +224,31 @@ export default function CoursesScreen({ refreshKey = 0 }: CoursesScreenProps) {
   useEffect(() => {
     fetchCourses();
   }, [fetchCourses, refreshKey]);
+
+  // Open a course requested from outside (the AI chat's course card) once the list has loaded.
+  useEffect(() => {
+    if (!openCourseId || loading) return;
+    const match = courses.find((c) => String(getId(c)) === String(openCourseId));
+    if (match) {
+      openCourse(match);
+      onCourseOpened?.();
+      return;
+    }
+    // Not in the current (filtered) list: load it directly.
+    let cancelled = false;
+    apiClient
+      .get(`/courses/${openCourseId}`)
+      .then((res) => {
+        const course: CourseItem | undefined = res.data?.data?.course || res.data?.data;
+        if (!cancelled && course && getId(course)) openCourse(course);
+      })
+      .catch((err) => console.warn('Could not open course from chat', err?.message))
+      .finally(() => !cancelled && onCourseOpened?.());
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openCourseId, loading, courses]);
 
   /* ------------------------------ Unlock helpers --------------------------- */
 

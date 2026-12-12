@@ -7,10 +7,15 @@ import {
   getAllUsers,
   getUserById,
   updateUserStatus,
+  updateProfileAvatar,
+  changeUserPassword,
+  getProfilePaymentDetails,
+  updateProfilePaymentDetails,
 } from './user.controller.js';
 import { protect } from '../../middlewares/auth.middleware.js';
 import { authorize } from '../../middlewares/role.middleware.js';
 import { ROLES } from '../../utils/constants.js';
+import { upload } from '../uploads/upload.middleware.js';
 
 const router = express.Router();
 
@@ -18,6 +23,10 @@ router.use(protect);
 
 router.get('/profile', getProfile);
 router.put('/profile', updateProfile);
+router.post('/profile/avatar', upload.single('image'), updateProfileAvatar);
+router.patch('/profile/password', changeUserPassword);
+router.get('/profile/payment-details', getProfilePaymentDetails);
+router.put('/profile/payment-details', updateProfilePaymentDetails);
 
 router.get('/wishlist', getWishlist);
 router.post('/wishlist/:productId', toggleWishlist);

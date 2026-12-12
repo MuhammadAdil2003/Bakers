@@ -4,8 +4,17 @@ const ingredientSchema = Joi.object({
   position: Joi.number().integer().min(1).required(),
   name: Joi.string().trim().min(1).max(200).required(),
   canonical_ingredient_id: Joi.string().trim().allow('', null),
-  quantity: Joi.number().min(0).required(),
-  unit: Joi.string().trim().min(1).max(50).required(),
+  raw_text: Joi.string().trim().max(300).allow('', null),
+  // A quantity and unit are required unless raw_text preserves an unmeasured source line.
+  quantity: Joi.number()
+    .min(0)
+    .allow(null)
+    .when('raw_text', { is: Joi.string().min(1).required(), then: Joi.optional(), otherwise: Joi.required().invalid(null) }),
+  unit: Joi.string()
+    .trim()
+    .max(50)
+    .allow('', null)
+    .when('raw_text', { is: Joi.string().min(1).required(), then: Joi.optional(), otherwise: Joi.string().min(1).required().invalid('', null) }),
   preparation_note: Joi.string().trim().max(200).allow('', null),
   optional: Joi.boolean().default(false),
   group_name: Joi.string().trim().max(100).allow('', null),

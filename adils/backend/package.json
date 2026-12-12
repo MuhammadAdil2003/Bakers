@@ -10,7 +10,9 @@
     "seed": "node src/utils/seeder.js --seed",
     "seed:courses": "node src/utils/seed-courses.js",
     "seed:admin": "node src/utils/seeder.js --admin",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "index:pdf": "node src/utils/index-pdf.js",
+    "eval:rag": "node tests/pdf.rag.eval.mjs"
   },
   "keywords": [
     "bakery",

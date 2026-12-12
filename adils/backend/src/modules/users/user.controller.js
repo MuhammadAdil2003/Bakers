@@ -1,7 +1,11 @@
 import { UserService } from './user.service.js';
 import { ApiResponse } from '../../utils/ApiResponse.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
-import { updateUserSchema } from './user.validation.js';
+import {
+  changeUserPasswordSchema,
+  updateUserPaymentDetailsSchema,
+  updateUserSchema,
+} from './user.validation.js';
 import { ApiError } from '../../utils/ApiError.js';
 
 export const getProfile = asyncHandler(async (req, res) => {
@@ -17,6 +21,36 @@ export const updateProfile = asyncHandler(async (req, res) => {
 
   const updatedUser = await UserService.updateUserProfile(req.user._id, value);
   res.status(200).json(new ApiResponse(200, updatedUser, 'Profile updated successfully'));
+});
+
+export const updateProfileAvatar = asyncHandler(async (req, res) => {
+  const updatedUser = await UserService.updateAvatar(req.user._id, req.file);
+  res.status(200).json(new ApiResponse(200, updatedUser, 'Profile photo updated successfully'));
+});
+
+export const changeUserPassword = asyncHandler(async (req, res) => {
+  const { error, value } = changeUserPasswordSchema.validate(req.body);
+  if (error) {
+    throw new ApiError(400, error.details[0].message);
+  }
+
+  await UserService.changePassword(req.user._id, value);
+  res.status(200).json(new ApiResponse(200, null, 'Password changed successfully'));
+});
+
+export const getProfilePaymentDetails = asyncHandler(async (req, res) => {
+  const paymentDetails = await UserService.getPaymentDetails(req.user._id);
+  res.status(200).json(new ApiResponse(200, paymentDetails, 'Payment details retrieved'));
+});
+
+export const updateProfilePaymentDetails = asyncHandler(async (req, res) => {
+  const { error, value } = updateUserPaymentDetailsSchema.validate(req.body);
+  if (error) {
+    throw new ApiError(400, error.details[0].message);
+  }
+
+  const paymentDetails = await UserService.updatePaymentDetails(req.user._id, value);
+  res.status(200).json(new ApiResponse(200, paymentDetails, 'Payment details updated'));
 });
 
 export const getWishlist = asyncHandler(async (req, res) => {

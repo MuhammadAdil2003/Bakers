@@ -17,6 +17,7 @@ import {
   publishVersion as publishLanceVersion,
   retireOldVersions as retireLanceOldVersions,
   deleteByEntity as deleteLanceByEntity,
+  deleteStaleChunks as deleteLanceStaleChunks,
 } from '../providers/vector.provider.js';
 
 const LEASE_MS = 60_000;
@@ -104,6 +105,16 @@ export async function processIngestionJob(job, options = {}) {
       );
     }
     await upsertLanceChunks(stagedDocs);
+
+    // Remove chunks of this same version that the chunker no longer produces (re-index with a new layout).
+    const keepIds = rawChunks.map((c) => c.chunk_id);
+    await KnowledgeChunk.deleteMany({
+      entity_type: job.entity_type,
+      entity_id: job.entity_id,
+      version_id: job.version_id,
+      chunk_id: { $nin: keepIds },
+    });
+    await deleteLanceStaleChunks(job.entity_type, job.entity_id, job.version_id, keepIds);
 
     // Verify staged chunks
     const stagedCount = await KnowledgeChunk.countDocuments({

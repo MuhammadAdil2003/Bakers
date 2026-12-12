@@ -102,6 +102,7 @@ export default function DashboardScreen({ onLogout, onNavigateDetails }: Dashboa
   const [showPaymentSuccessModal, setShowPaymentSuccessModal] = useState(false);
   const [paymentSuccessType, setPaymentSuccessType] = useState<'order' | 'enrollment'>('order');
   const [coursesRefreshKey, setCoursesRefreshKey] = useState(0);
+  const [openCourseId, setOpenCourseId] = useState<string | null>(null);
   const [featuredProducts, setFeaturedProducts] = useState<CatalogProduct[]>([]);
   const [featuredProductsLoading, setFeaturedProductsLoading] = useState(true);
   const [featuredProductsError, setFeaturedProductsError] = useState(false);
@@ -447,7 +448,7 @@ export default function DashboardScreen({ onLogout, onNavigateDetails }: Dashboa
 
       {/* Courses Screen Content */}
       {activeTab === 'courses' && (
-        <CoursesScreen refreshKey={coursesRefreshKey} />
+        <CoursesScreen refreshKey={coursesRefreshKey} openCourseId={openCourseId} onCourseOpened={() => setOpenCourseId(null)} />
       )}
 
       {/* Customize Screen Content */}
@@ -527,7 +528,14 @@ export default function DashboardScreen({ onLogout, onNavigateDetails }: Dashboa
         presentationStyle="fullScreen"
         onRequestClose={() => setIsCalculatorVisible(false)}
       >
-        <AIChatbotScreen onClose={() => setIsCalculatorVisible(false)} />
+        <AIChatbotScreen
+          onClose={() => setIsCalculatorVisible(false)}
+          onOpenCourse={(courseId) => {
+            setIsCalculatorVisible(false);
+            setActiveTab('courses');
+            setOpenCourseId(courseId);
+          }}
+        />
       </Modal>
 
       {/* Payment Success Modal */}

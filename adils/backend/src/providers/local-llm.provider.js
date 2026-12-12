@@ -40,24 +40,41 @@ export async function generateWithLocalLlama({
 }) {
   const baseUrl = (process.env.LLAMA_SERVER_URL || DEFAULT_URL).replace(/\/$/, '');
   const model = process.env.LLAMA_MODEL || 'qwen3-1.7b-instruct-q4_k_m';
-  const temperature = Number(process.env.LLAMA_TEMPERATURE ?? 0.1);
+  const temperature = Number(process.env.LLAMA_TEMPERATURE ?? 0);
   const maxTokens = Number(process.env.LLAMA_MAX_TOKENS || 512);
   const timeoutMs = Number(process.env.LLAMA_TIMEOUT_MS || 90000);
 
-  const evidenceText = evidenceChunks
-    .map((c) => `[Source: ${c.entity_id} | ${c.title} - ${c.section}]\n${String(c.text || '').slice(0, 1500)}`)
-    .join('\n\n')
-    .slice(0, 3500);
+  // Evidence budget: sized for a 4096-token context (≈3.5 chars/token) leaving room for the
+  // question and a LLAMA_MAX_TOKENS answer. Chunks arrive best-first, so whole chunks are
+  // kept in rank order and lower-ranked ones are dropped rather than cut mid-recipe.
+  const perChunkChars = Number(process.env.LLAMA_EVIDENCE_CHUNK_CHARS || 2600);
+  const totalChars = Number(process.env.LLAMA_EVIDENCE_TOTAL_CHARS || 6500);
+  const blocks = [];
+  const usedChunks = [];
+  let used = 0;
+  for (const c of evidenceChunks) {
+    const block = `[Source: ${c.entity_id} | ${c.title} - ${c.section}]\n${String(c.text || '').slice(0, perChunkChars)}`;
+    if (used + block.length > totalChars) {
+      if (blocks.length === 0) {
+        blocks.push(block.slice(0, totalChars));
+        usedChunks.push(c);
+        used = totalChars;
+      }
+      // A long block that does not fit is skipped; shorter ones after it (live prices) may still fit.
+      continue;
+    }
+    blocks.push(block);
+    usedChunks.push(c);
+    used += block.length + 2;
+  }
+  const evidenceText = blocks.join('\n\n');
 
   const calcText = calculatorResult
     ? `\n[Deterministic Calculator Result]\n${JSON.stringify(calculatorResult)}`
     : '';
 
-  const systemInstruction =
-    `Answer the baking question in ${language} using ONLY the provided Evidence. ` +
-    `Preserve exact quantities, units, temperatures, and steps. ` +
-    `If the evidence does not contain the answer, reply exactly: "Sorry, I do not have this information yet." /no_think`;
-
+  // No system prompt and no hard-coded rules: the model receives only the approved evidence and
+  // the question. "/no_think" only switches off Qwen3's thinking mode.
   await acquireSlot();
   const startMs = Date.now();
   try {
@@ -70,10 +87,9 @@ export async function generateWithLocalLlama({
         temperature,
         max_tokens: maxTokens,
         messages: [
-          { role: 'system', content: systemInstruction },
           {
             role: 'user',
-            content: `Evidence:\n${evidenceText}${calcText}\n\nQuestion: ${userMessage}`,
+            content: `Evidence:\n${evidenceText}${calcText}\n\nQuestion: ${userMessage} /no_think`,
           },
         ],
       }),
@@ -85,17 +101,23 @@ export async function generateWithLocalLlama({
 
     const data = await res.json();
     const msg = data.choices?.[0]?.message;
-    const content = (msg?.content || msg?.reasoning_content || '').trim();
+    // Qwen3 may emit an (empty) <think> block even with /no_think; never show it to users.
+    const content = String(msg?.content || '')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/^[\s\S]*<\/think>/i, '')
+      .trim();
     if (!content) {
       throw new Error('Empty response from llama-server');
     }
 
+    // Cite each section the model was shown (a book contributes one citation per recipe/section).
     const citations = [];
     const seen = new Set();
-    for (const c of evidenceChunks) {
+    for (const c of usedChunks) {
       const sid = String(c.entity_id);
-      if (seen.has(sid)) continue;
-      seen.add(sid);
+      const key = `${sid}|${c.title}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       citations.push({
         source_id: sid,
         version_id: String(c.version_id),

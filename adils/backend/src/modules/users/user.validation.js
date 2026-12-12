@@ -34,3 +34,13 @@ export const updateUserSchema = Joi.object({
     }),
   }),
 });
+
+export const changeUserPasswordSchema = Joi.object({
+  currentPassword: Joi.string().required(),
+  newPassword: Joi.string().min(8).max(128).required(),
+}).unknown(false);
+
+export const updateUserPaymentDetailsSchema = Joi.object({
+  phone: Joi.string().trim().min(7).max(30).pattern(/^\+?[0-9\s().-]+$/).required(),
+  cnic: Joi.string().trim().pattern(/^\d{5}-?\d{7}-?\d$/).allow('').optional(),
+}).unknown(false);

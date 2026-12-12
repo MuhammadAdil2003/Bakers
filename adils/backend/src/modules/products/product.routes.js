@@ -5,6 +5,7 @@ import {
   getProductById,
   updateProduct,
   deleteProduct,
+  getProductImage,
 } from './product.controller.js';
 import { optionalAuth, protect } from '../../middlewares/auth.middleware.js';
 import { authorize } from '../../middlewares/role.middleware.js';
@@ -14,6 +15,7 @@ import { getProductReviews, createProductReview } from '../reviews/review.contro
 const router = express.Router();
 
 router.get('/', optionalAuth, getProducts);
+router.get('/:id/image', getProductImage);
 router.get('/:id/reviews', getProductReviews);
 router.post('/:id/reviews', protect, createProductReview);
 router.get('/:id', optionalAuth, getProductById);

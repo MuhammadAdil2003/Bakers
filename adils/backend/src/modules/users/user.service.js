@@ -1,6 +1,8 @@
 import { User } from './user.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { getPagination, getPagingData } from '../../utils/pagination.js';
+import { UploadService } from '../uploads/upload.service.js';
+import { encryptCnic, getCnicLast4 } from '../../utils/cnic-encryption.js';
 
 export class UserService {
   static async getUserProfile(userId) {
@@ -21,6 +23,61 @@ export class UserService {
       throw new ApiError(404, 'User not found');
     }
     return user;
+  }
+
+  static async updateAvatar(userId, file) {
+    const user = await User.findById(userId);
+    if (!user) {
+      throw new ApiError(404, 'User not found');
+    }
+
+    const uploadedFile = await UploadService.uploadFile(file);
+    user.avatarUrl = uploadedFile.url;
+    await user.save();
+    return user;
+  }
+
+  static async changePassword(userId, { currentPassword, newPassword }) {
+    const user = await User.findById(userId).select('+password');
+    if (!user) {
+      throw new ApiError(404, 'User not found');
+    }
+    if (!(await user.comparePassword(currentPassword))) {
+      throw new ApiError(400, 'Current password is incorrect');
+    }
+
+    user.password = newPassword;
+    await user.save();
+  }
+
+  static async getPaymentDetails(userId) {
+    const user = await User.findById(userId).select('+cnicEncrypted');
+    if (!user) {
+      throw new ApiError(404, 'User not found');
+    }
+
+    return {
+      phone: user.phone || '',
+      cnicLast4: getCnicLast4(user.cnicEncrypted),
+    };
+  }
+
+  static async updatePaymentDetails(userId, { phone, cnic }) {
+    const user = await User.findById(userId).select('+cnicEncrypted');
+    if (!user) {
+      throw new ApiError(404, 'User not found');
+    }
+
+    user.phone = phone;
+    if (cnic) {
+      user.cnicEncrypted = encryptCnic(cnic.replace(/\D/g, ''));
+    }
+    await user.save();
+
+    return {
+      phone: user.phone,
+      cnicLast4: getCnicLast4(user.cnicEncrypted),
+    };
   }
 
   static async getWishlist(userId) {

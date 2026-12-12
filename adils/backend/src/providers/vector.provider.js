@@ -100,13 +100,33 @@ export async function deleteByEntity(entityType, entityId) {
 }
 
 /**
+ * Delete vectors of an entity version whose chunk_id is no longer produced by the chunker
+ * (e.g. after re-indexing a document with a different chunk layout).
+ */
+export async function deleteStaleChunks(entityType, entityId, versionId, keepChunkIds) {
+  const table = await getTableIfExists();
+  if (!table) return;
+  const base = `entity_type = '${entityType}' AND entity_id = '${String(entityId)}' AND version_id = '${String(versionId)}'`;
+  if (!keepChunkIds || keepChunkIds.length === 0) {
+    await table.delete(base);
+    return;
+  }
+  const ids = keepChunkIds.map((id) => `'${String(id).replace(/'/g, "''")}'`).join(', ');
+  await table.delete(`${base} AND chunk_id NOT IN (${ids})`);
+}
+
+/**
  * Semantic vector search over LanceDB with metadata filtering.
  */
 export async function searchVectors(queryVec, { limit = 20, status = 'PUBLISHED', visibility = 'public', language = null } = {}) {
   const table = await getTableIfExists();
   if (!table) return [];
 
-  const clauses = [`status = '${status}'`, `visibility = '${visibility}'`];
+  const quote = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  const visibilityClause = Array.isArray(visibility)
+    ? `visibility IN (${visibility.map(quote).join(', ')})`
+    : `visibility = ${quote(visibility)}`;
+  const clauses = [`status = ${quote(status)}`, visibilityClause];
   if (language) clauses.push(`language = '${language}'`);
   const whereClause = clauses.join(' AND ');
 
