@@ -1,4 +1,5 @@
 import { User } from './user.model.js';
+import { Cart } from '../cart/cart.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { getPagination, getPagingData } from '../../utils/pagination.js';
 import { UploadService } from '../uploads/upload.service.js';
@@ -48,6 +49,19 @@ export class UserService {
 
     user.password = newPassword;
     await user.save();
+  }
+
+  static async deleteAccount(userId, { password }) {
+    const user = await User.findById(userId).select('+password');
+    if (!user) {
+      throw new ApiError(404, 'User not found');
+    }
+    if (!(await user.comparePassword(password))) {
+      throw new ApiError(400, 'Current password is incorrect');
+    }
+
+    await Cart.deleteOne({ user: user._id });
+    await User.findByIdAndDelete(user._id);
   }
 
   static async getPaymentDetails(userId) {

@@ -91,7 +91,11 @@ export class OrderService {
     const filter = { user: userId };
 
     const orders = await Order.find(filter)
-      .populate('items.product')
+      .populate({
+        path: 'items.product',
+        populate: { path: 'shopOwner', select: 'name phone email' },
+      })
+      .populate('items.shopOwner', 'name phone email')
       .sort(sort)
       .skip(skip)
       .limit(limit);

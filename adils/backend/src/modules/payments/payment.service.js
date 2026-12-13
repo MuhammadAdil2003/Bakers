@@ -12,6 +12,27 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_fake_key_for
 });
 
 export class PaymentService {
+  static async ensureStripeCustomer(user) {
+    if (!user.stripeCustomerId) {
+      const customer = await stripe.customers.create({
+        email: user.email,
+        name: user.name,
+        phone: user.phone || undefined,
+        metadata: { userId: user._id.toString() },
+      });
+      user.stripeCustomerId = customer.id;
+      await user.save();
+    } else {
+      await stripe.customers.update(user.stripeCustomerId, {
+        email: user.email,
+        name: user.name,
+        phone: user.phone || '',
+      });
+    }
+
+    return user.stripeCustomerId;
+  }
+
   static async createPaymentSetupIntent(userId) {
     const user = await User.findById(userId).select('+stripeCustomerId');
     if (!user) {
@@ -19,37 +40,14 @@ export class PaymentService {
     }
 
     try {
-      if (!user.stripeCustomerId) {
-        const customer = await stripe.customers.create({
-          email: user.email,
-          name: user.name,
-          phone: user.phone || undefined,
-          metadata: { userId: user._id.toString() },
-        });
-        user.stripeCustomerId = customer.id;
-        await user.save();
-      } else {
-        await stripe.customers.update(user.stripeCustomerId, {
-          email: user.email,
-          name: user.name,
-          phone: user.phone || '',
-        });
-      }
+      const customerId = await this.ensureStripeCustomer(user);
 
       const setupIntent = await stripe.setupIntents.create({
-        customer: user.stripeCustomerId,
+        customer: customerId,
         payment_method_types: ['card'],
         usage: 'off_session',
       });
-      const ephemeralKey = await stripe.ephemeralKeys.create(
-        { customer: user.stripeCustomerId },
-        { apiVersion: '2023-10-16' },
-      );
-      return {
-        clientSecret: setupIntent.client_secret,
-        customerId: user.stripeCustomerId,
-        customerEphemeralKeySecret: ephemeralKey.secret,
-      };
+      return { clientSecret: setupIntent.client_secret };
     } catch (error) {
       throw new ApiError(502, `Stripe error: ${error.message}`);
     }

@@ -104,11 +104,26 @@ export function OrdersPage() {
     setError('');
     setMessage('');
     try {
-      const updated = await shopOwnerApi.updateOrderItemStatus(order.id, item.id, status);
+      const updated = await shopOwnerApi.updateOrderItemStatus(order.id, item.id, { status });
       setOrders((current) => current.map((currentOrder) => currentOrder.id === updated.id ? updated : currentOrder));
       setMessage(`Order ${order.orderNumber} item updated to ${statusLabel(status)}.`);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to update order status.');
+    } finally {
+      setUpdatingItemId(null);
+    }
+  };
+
+  const updateEta = async (order: ShopOwnerOrder, item: ShopOwnerOrderItem, estimatedDeliveryAt: string | null) => {
+    setUpdatingItemId(item.id);
+    setError('');
+    setMessage('');
+    try {
+      const updated = await shopOwnerApi.updateOrderItemStatus(order.id, item.id, { estimatedDeliveryAt });
+      setOrders((current) => current.map((currentOrder) => currentOrder.id === updated.id ? updated : currentOrder));
+      setMessage(`Delivery estimate for ${item.title} updated.`);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to update delivery estimate.');
     } finally {
       setUpdatingItemId(null);
     }
@@ -214,6 +229,7 @@ export function OrdersPage() {
                         item={item}
                         isUpdating={updatingItemId === item.id}
                         onStatusChange={(status) => void updateStatus(order, item, status)}
+                        onEtaChange={(estimatedDeliveryAt) => void updateEta(order, item, estimatedDeliveryAt)}
                       />
                     ))}
                   </div>
@@ -240,12 +256,19 @@ function OrderItemRow({
   item,
   isUpdating,
   onStatusChange,
+  onEtaChange,
 }: {
   item: ShopOwnerOrderItem;
   isUpdating: boolean;
   onStatusChange: (status: ShopOrderStatus) => void;
+  onEtaChange: (estimatedDeliveryAt: string | null) => void;
 }) {
+  const [etaInput, setEtaInput] = useState(() => toDateTimeLocal(item.estimatedDeliveryAt));
   const availableStatuses = nextStatuses[item.status];
+  useEffect(() => {
+    setEtaInput(toDateTimeLocal(item.estimatedDeliveryAt));
+  }, [item.estimatedDeliveryAt]);
+
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-stone-100 bg-stone-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
@@ -259,20 +282,59 @@ function OrderItemRow({
           <p className="mt-1 text-[10px] text-stone-500">{item.quantity} × {formatMoney(item.price)} · {formatMoney(item.quantity * item.price)}</p>
         </div>
       </div>
-      <div className="flex items-center gap-2 self-end sm:self-auto">
-        {isUpdating ? (
-          <span className="inline-flex items-center gap-1.5 text-[10px] text-stone-500"><Loader2 className="h-3 w-3 animate-spin" /> Updating</span>
-        ) : availableStatuses.length ? (
-          <select value={item.status} onChange={(event) => onStatusChange(event.target.value as ShopOrderStatus)} aria-label={`Update status for ${item.title}`} className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-[10px] font-semibold capitalize text-stone-700 outline-none focus:border-amber-500">
-            <option value={item.status}>{statusLabel(item.status)}</option>
-            {availableStatuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
-          </select>
-        ) : (
-          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold capitalize ${item.status === 'delivered' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{statusLabel(item.status)}</span>
-        )}
+      <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-64">
+        <div className="flex items-center justify-end gap-2">
+          {isUpdating ? (
+            <span className="inline-flex items-center gap-1.5 text-[10px] text-stone-500"><Loader2 className="h-3 w-3 animate-spin" /> Updating</span>
+          ) : availableStatuses.length ? (
+            <select value={item.status} onChange={(event) => onStatusChange(event.target.value as ShopOrderStatus)} aria-label={`Update status for ${item.title}`} className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-[10px] font-semibold capitalize text-stone-700 outline-none focus:border-amber-500">
+              <option value={item.status}>{statusLabel(item.status)}</option>
+              {availableStatuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
+            </select>
+          ) : (
+            <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold capitalize ${item.status === 'delivered' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{statusLabel(item.status)}</span>
+          )}
+        </div>
+        <label className="flex flex-wrap items-center justify-end gap-2 text-[10px] font-medium text-stone-500">
+          Est. delivery
+          <input
+            type="datetime-local"
+            value={etaInput}
+            min={toDateTimeLocal(new Date().toISOString())}
+            onChange={(event) => setEtaInput(event.target.value)}
+            disabled={isUpdating}
+            aria-label={`Estimated delivery for ${item.title}`}
+            className="min-w-0 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-[10px] text-stone-700 outline-none focus:border-amber-500"
+          />
+          <button
+            type="button"
+            onClick={() => onEtaChange(etaInput ? new Date(etaInput).toISOString() : null)}
+            disabled={isUpdating || !etaInput}
+            className="rounded-lg bg-amber-700 px-2.5 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40"
+          >
+            Save
+          </button>
+          {item.estimatedDeliveryAt && (
+            <button
+              type="button"
+              onClick={() => onEtaChange(null)}
+              disabled={isUpdating}
+              className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-stone-600 disabled:opacity-40"
+            >
+              Clear
+            </button>
+          )}
+        </label>
       </div>
     </div>
   );
+}
+
+function toDateTimeLocal(value?: string | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 function StatCard({

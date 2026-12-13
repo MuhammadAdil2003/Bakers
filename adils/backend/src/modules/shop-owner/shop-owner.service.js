@@ -1,4 +1,7 @@
 import { User } from '../users/user.model.js';
+import { Product } from '../products/product.model.js';
+import { AuditLog } from '../admin/auditLog.model.js';
+import { ShopWarning } from '../complaints/shopWarning.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { generateToken } from '../../utils/generateToken.js';
 import { sanitizeUser } from '../../utils/sanitize.js';
@@ -93,21 +96,136 @@ export class ShopOwnerService {
     return users.map(sanitizeUser);
   }
 
-  static async updateStatus(userId, { status, reason = '' }) {
+  static async getPublicBakers() {
+    const users = await User.find({
+      role: ROLES.SHOP_OWNER,
+      'shop.status': 'approved',
+    })
+      .select('name avatarUrl shop createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return users.map((u) => ({
+      id: String(u._id),
+      ownerName: u.name,
+      avatarUrl: u.avatarUrl || '',
+      shopName: u.shop?.name || u.name,
+      address: u.shop?.address || '',
+      description: u.shop?.description || '',
+      logo: u.shop?.logo || '',
+    }));
+  }
+
+  static async updateStatus(userId, { status, reason = '' }, adminUser = null) {
+    const updateSet = {
+      'shop.status': status,
+      'shop.rejectionReason': status === 'rejected' ? reason : '',
+    };
+    if (status === 'suspended') {
+      updateSet['shop.suspensionReason'] = reason;
+    } else if (status === 'approved') {
+      updateSet['shop.suspensionReason'] = '';
+    }
+
     const user = await User.findOneAndUpdate(
       { _id: userId, role: ROLES.SHOP_OWNER },
-      {
-        $set: {
-          'shop.status': status,
-          'shop.rejectionReason': status === 'rejected' ? reason : '',
-        },
-      },
+      { $set: updateSet },
       { new: true, runValidators: true }
     );
 
     if (!user) {
       throw new ApiError(404, 'Shop owner request not found');
     }
+
+    if (status === 'suspended' || status === 'rejected') {
+      await Product.updateMany({ shopOwner: user._id }, { $set: { isHidden: true } });
+    } else if (status === 'approved') {
+      await Product.updateMany({ shopOwner: user._id }, { $set: { isHidden: false } });
+    }
+
+    if (adminUser) {
+      await AuditLog.create({
+        adminName: adminUser.name || 'Administrator',
+        adminEmail: adminUser.email || 'admin@bakery.com',
+        action: `Updated shop "${user.shop?.name || user.name}" status to ${status}`,
+        resourceType: 'user',
+        resourceId: String(user._id),
+        metadata: { status, reason },
+      });
+    }
+
     return sanitizeUser(user);
+  }
+
+  static async deleteShop(userId, adminUser = null) {
+    const user = await User.findOne({ _id: userId, role: ROLES.SHOP_OWNER });
+    if (!user) {
+      throw new ApiError(404, 'Shop owner not found');
+    }
+
+    const shopName = user.shop?.name || user.name;
+    await Product.deleteMany({ shopOwner: user._id });
+    await ShopWarning.deleteMany({ shopOwner: user._id });
+    await User.deleteOne({ _id: user._id });
+
+    if (adminUser) {
+      await AuditLog.create({
+        adminName: adminUser.name || 'Administrator',
+        adminEmail: adminUser.email || 'admin@bakery.com',
+        action: `Deleted shop "${shopName}" and its products`,
+        resourceType: 'user',
+        resourceId: String(userId),
+        metadata: { shopName, email: user.email },
+      });
+    }
+
+    return { id: String(userId), shopName };
+  }
+
+  static async issueWarningToShop(userId, { severity, title, message, complaintId = null }, adminUser) {
+    const user = await User.findOne({ _id: userId, role: ROLES.SHOP_OWNER });
+    if (!user || !user.shop) {
+      throw new ApiError(404, 'Shop owner not found');
+    }
+
+    const warning = await ShopWarning.create({
+      shopOwner: user._id,
+      shopName: user.shop.name || user.name,
+      complaint: complaintId || null,
+      severity,
+      title,
+      message,
+      issuedBy: adminUser._id,
+    });
+
+    await AuditLog.create({
+      adminName: adminUser.name || 'Administrator',
+      adminEmail: adminUser.email || 'admin@bakery.com',
+      action: `Issued ${severity} to shop "${user.shop.name}"`,
+      resourceType: 'user',
+      resourceId: String(user._id),
+      metadata: { warningId: String(warning._id), title, severity },
+    });
+
+    return warning;
+  }
+
+  static async getWarningsForOwner(userId) {
+    return ShopWarning.find({ shopOwner: userId })
+      .select('-complaint')
+      .sort({ createdAt: -1 })
+      .lean();
+  }
+
+  static async acknowledgeWarning(userId, warningId) {
+    const warning = await ShopWarning.findOneAndUpdate(
+      { _id: warningId, shopOwner: userId },
+      { $set: { acknowledged: true, acknowledgedAt: new Date() } },
+      { new: true }
+    ).select('-complaint');
+    if (!warning) {
+      throw new ApiError(404, 'Warning not found');
+    }
+    return warning;
   }
 }

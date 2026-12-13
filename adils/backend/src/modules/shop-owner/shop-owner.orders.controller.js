@@ -24,7 +24,8 @@ export const updateShopOwnerOrderItemStatus = asyncHandler(async (req, res) => {
     req.user._id,
     req.params.orderId,
     req.params.itemId,
-    value.status
+    value.status,
+    value.estimatedDeliveryAt
   );
   res.status(200).json(new ApiResponse(200, order, 'Order item status updated'));
 });

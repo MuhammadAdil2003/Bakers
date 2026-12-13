@@ -95,6 +95,7 @@ const userSchema = new mongoose.Schema(
             default: 'pending',
           },
           rejectionReason: { type: String, trim: true, default: '' },
+          suspensionReason: { type: String, trim: true, default: '' },
         },
         { _id: false }
       ),

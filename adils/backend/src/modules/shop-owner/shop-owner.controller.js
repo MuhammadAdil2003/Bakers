@@ -2,6 +2,7 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { ApiResponse } from '../../utils/ApiResponse.js';
 import { ShopOwnerService } from './shop-owner.service.js';
+import { issueWarningSchema } from '../complaints/complaint.validation.js';
 import {
   changeShopOwnerPasswordSchema,
   loginShopOwnerSchema,
@@ -68,12 +69,42 @@ export const getShopOwnerRequests = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, requests, 'Shop owner requests retrieved'));
 });
 
+export const getPublicBakers = asyncHandler(async (req, res) => {
+  const bakers = await ShopOwnerService.getPublicBakers();
+  res.status(200).json(new ApiResponse(200, bakers, 'Approved bakers retrieved'));
+});
+
 export const updateShopOwnerStatus = asyncHandler(async (req, res) => {
   const { error, value } = updateShopStatusSchema.validate(req.body);
   if (error) {
     throw new ApiError(400, error.details[0].message);
   }
 
-  const user = await ShopOwnerService.updateStatus(req.params.id, value);
+  const user = await ShopOwnerService.updateStatus(req.params.id, value, req.user);
   res.status(200).json(new ApiResponse(200, user, 'Shop owner status updated'));
+});
+
+export const deleteShopOwner = asyncHandler(async (req, res) => {
+  const deleted = await ShopOwnerService.deleteShop(req.params.id, req.user);
+  res.status(200).json(new ApiResponse(200, deleted, 'Shop deleted successfully'));
+});
+
+export const warnShopOwner = asyncHandler(async (req, res) => {
+  const { error, value } = issueWarningSchema.validate(req.body);
+  if (error) {
+    throw new ApiError(400, error.details[0].message);
+  }
+
+  const warning = await ShopOwnerService.issueWarningToShop(req.params.id, value, req.user);
+  res.status(201).json(new ApiResponse(201, warning, 'Warning issued to shop owner'));
+});
+
+export const getMyShopWarnings = asyncHandler(async (req, res) => {
+  const warnings = await ShopOwnerService.getWarningsForOwner(req.user._id);
+  res.status(200).json(new ApiResponse(200, warnings, 'Shop warnings retrieved'));
+});
+
+export const acknowledgeMyShopWarning = asyncHandler(async (req, res) => {
+  const warning = await ShopOwnerService.acknowledgeWarning(req.user._id, req.params.id);
+  res.status(200).json(new ApiResponse(200, warning, 'Warning acknowledged'));
 });

@@ -41,6 +41,18 @@
           "merchantIdentifier": "merchant.com.bakecraft.app",
           "enableGooglePay": true
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to use the microphone so you can talk to the baking assistant.",
+          "speechRecognitionPermission": "Allow $(PRODUCT_NAME) to turn your voice into text for the baking assistant.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
+        }
       ]
     ],
     "experiments": {

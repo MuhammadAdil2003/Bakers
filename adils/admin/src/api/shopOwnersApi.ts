@@ -25,7 +25,7 @@ export const shopOwnersApi = {
       { status }
     ),
 
-  updateStatus: (
+    updateStatus: (
     id: string,
     status: Exclude<ShopOwnerStatus, 'pending'>,
     reason = ''
@@ -33,5 +33,19 @@ export const shopOwnersApi = {
     apiClient.patch<{ success: boolean; message: string }>(
       `/api/v1/admin/shop-owners/${id}/status`,
       { status, reason }
+    ),
+
+  warnShop: (
+    id: string,
+    payload: { severity: 'notice' | 'warning' | 'final_warning'; title: string; message: string }
+  ) =>
+    apiClient.post<{ success: boolean; message: string }>(
+      `/api/v1/admin/shop-owners/${id}/warn`,
+      payload
+    ),
+
+  deleteShop: (id: string) =>
+    apiClient.delete<{ success: boolean; message: string }>(
+      `/api/v1/admin/shop-owners/${id}`
     ),
 };

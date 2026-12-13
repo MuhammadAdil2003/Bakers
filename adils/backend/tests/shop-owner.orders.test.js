@@ -7,6 +7,7 @@ import {
   isShopOwnerOrderItem,
   ShopOwnerOrderService,
 } from '../src/modules/shop-owner/shop-owner.orders.service.js';
+import { updateShopOrderItemStatusSchema } from '../src/modules/shop-owner/shop-owner.orders.validation.js';
 
 describe('Shop owner order management', () => {
   afterEach(() => {
@@ -50,6 +51,56 @@ describe('Shop owner order management', () => {
       )
     ).rejects.toMatchObject({ statusCode: 404 });
     expect(order.save).not.toHaveBeenCalled();
+  });
+
+  it('lets a shop set an item delivery estimate without changing its status', async () => {
+    const ownerId = new mongoose.Types.ObjectId();
+    const orderId = new mongoose.Types.ObjectId();
+    const itemId = new mongoose.Types.ObjectId();
+    const item = {
+      _id: itemId,
+      shopOwner: ownerId,
+      ownerStatus: 'preparing',
+      title: 'Owner Cake',
+      quantity: 1,
+      price: 90,
+    };
+    const items = [item];
+    items.id = jest.fn(() => item);
+    items.every = jest.fn(() => false);
+    const order = {
+      _id: orderId,
+      status: 'preparing',
+      user: { name: 'Customer' },
+      items,
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+    const query = {
+      populate: jest.fn().mockReturnThis(),
+      then: (resolve, reject) => Promise.resolve(order).then(resolve, reject),
+    };
+    jest.spyOn(Order, 'findById').mockReturnValue(query);
+    const estimatedDeliveryAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    await ShopOwnerOrderService.updateItemStatus(
+      ownerId,
+      orderId,
+      itemId,
+      undefined,
+      estimatedDeliveryAt
+    );
+
+    expect(item.estimatedDeliveryAt).toBe(estimatedDeliveryAt);
+    expect(item.ownerStatus).toBe('preparing');
+    expect(order.save).toHaveBeenCalled();
+  });
+
+  it('accepts a future delivery estimate without requiring a status change', () => {
+    const result = updateShopOrderItemStatusSchema.validate({
+      estimatedDeliveryAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    expect(result.error).toBeUndefined();
   });
 
   it('stores the discounted sale price and owner snapshot in a new order', async () => {

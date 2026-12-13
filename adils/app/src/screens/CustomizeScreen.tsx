@@ -1,19 +1,22 @@
 import { apiClient } from '@/services/apiClient';
 import { useAppStore } from '@/store/useAppStore';
 import { formatCurrency } from '@/constants/currency';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
 import {
   ArrowLeft,
   Check,
-  ChefHat,
   Eye,
   Minus,
   Plus,
   RefreshCw,
 } from 'lucide-react-native';
+import { BakeryHeader, headerIconStyle } from '@/components/BakeryHeader';
 import { useState } from 'react';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,9 +24,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-export default function CustomizeScreen() {
-  const { addToCart } = useAppStore();
+interface CustomizeScreenProps {
+  onBack?: () => void;
+  showBack?: boolean;
+}
+
+export default function CustomizeScreen({ onBack, showBack = false }: CustomizeScreenProps) {
+  const router = useRouter();
+  const { addToCart, setToastMessage } = useAppStore();
   // Option selections
   const [activeStep, setActiveStep] = useState('Size & Shape');
   const [size, setSize] = useState('8"');
@@ -77,39 +87,71 @@ export default function CustomizeScreen() {
     } finally {
       addToCart({
         id: `custom:${Date.now()}`,
-        title: `Custom ${shape} Cake`,
+        title: `Custom ${shape} Cake (${size}, ${flavor})`,
         price: getPrice(),
         image: '',
         bakerName: 'BakeCraft',
       });
+      setToastMessage('Custom cake added to your cart');
+      Alert.alert('Added to Cart', `Your custom ${tiers}-tier ${flavor} cake (${size}) has been added to your cart.`);
     }
+  };
+
+  const handleReset = () => {
+    setActiveStep('Size & Shape');
+    setSize('8"');
+    setShape('Round');
+    setTiers(2);
+    setFlavor('Vanilla Bean');
+    setMessage('Happy Birthday, Emma!');
+    setToppings(['Sprinkles', 'Edible Flowers']);
+  };
+
+  const handleBack = () => {
+    if (onBack) onBack();
+    else router.back();
   };
 
   const totalPrice = getPrice();
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       <StatusBar style="light" />
-      <ScrollView
-        contentContainerStyle={styles.scrollContainer}
-        bounces={true}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <ChefHat size={138} color="#B995D7" strokeWidth={1.1} style={styles.headerWatermark} />
-
-          {/* Title Row */}
-          <View style={styles.titleRow}>
-            <Pressable style={styles.headerIconCircle}>
-              <ArrowLeft size={18} color="#ffffff" />
-            </Pressable>
-            <Text style={styles.headerTitle}>Customize Your Cake</Text>
-            <Pressable style={styles.headerIconCircle}>
-              <RefreshCw size={15} color="#ffffff" />
-            </Pressable>
-          </View>
-        </View>
+      <LinearGradient colors={['#FAF6FF', '#F3EAFB', '#ECE0FA']} style={styles.container}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContainer}
+          bounces={true}
+          showsVerticalScrollIndicator={false}
+        >
+          <BakeryHeader
+            eyebrow="Design your dream cake"
+            title="Custom Cakes"
+            subtitle="Personalized cake ordering — pick size, flavour & toppings"
+            waveColor="#FAF6FF"
+            left={
+              showBack ? (
+                <Pressable
+                  onPress={handleBack}
+                  style={headerIconStyle}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back"
+                >
+                  <ArrowLeft size={18} color="#FFFFFF" />
+                </Pressable>
+              ) : undefined
+            }
+            right={
+              <Pressable
+                onPress={handleReset}
+                style={headerIconStyle}
+                accessibilityRole="button"
+                accessibilityLabel="Reset"
+              >
+                <RefreshCw size={16} color="#ffffff" />
+              </Pressable>
+            }
+          />
 
         {/* Cake Preview Card */}
         <View style={styles.previewCard}>
@@ -315,14 +357,18 @@ export default function CustomizeScreen() {
           <Text style={styles.addToCartBtnText}>Add to Cart</Text>
         </Pressable>
       </View>
-    </View>
+      </LinearGradient>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#4D1F86',
+  },
   container: {
     flex: 1,
-    backgroundColor: '#FAF8FC',
   },
   scrollContainer: {
     flexGrow: 1,
@@ -366,8 +412,14 @@ const styles = StyleSheet.create({
   },
   previewCard: {
     height: 200,
-    marginHorizontal: 20,
-    borderRadius: 20,
+    marginHorizontal: 18,
+    marginTop: 6,
+    borderRadius: 24,
+    shadowColor: '#3B2952',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.12,
+    shadowRadius: 9,
+    elevation: 4,
     overflow: 'hidden',
     position: 'relative',
     marginBottom: 20,
@@ -419,7 +471,7 @@ const styles = StyleSheet.create({
     fontFamily: 'DM Sans',
   },
   contentBody: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
   },
   sectionTitle: {
     fontSize: 16,

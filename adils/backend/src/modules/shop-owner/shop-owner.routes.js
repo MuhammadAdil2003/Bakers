@@ -4,7 +4,10 @@ import { protect } from '../../middlewares/auth.middleware.js';
 import { authorize } from '../../middlewares/role.middleware.js';
 import { ROLES } from '../../utils/constants.js';
 import {
+  acknowledgeMyShopWarning,
   changeShopOwnerPassword,
+  getMyShopWarnings,
+  getPublicBakers,
   getShopOwnerProfile,
   loginShopOwner,
   registerShopOwner,
@@ -26,6 +29,7 @@ const router = express.Router();
 
 router.post('/register', uploadShopOwnerImages.single('logo'), verifyShopOwnerImageContent, registerShopOwner);
 router.post('/login', loginShopOwner);
+router.get('/public', getPublicBakers);
 router.get('/me', protect, authorize(ROLES.SHOP_OWNER), requireShopOwner, getShopOwnerProfile);
 router.put(
   '/profile',
@@ -42,6 +46,20 @@ router.patch(
   authorize(ROLES.SHOP_OWNER),
   requireShopOwner,
   changeShopOwnerPassword
+);
+router.get(
+  '/warnings',
+  protect,
+  authorize(ROLES.SHOP_OWNER),
+  requireShopOwner,
+  getMyShopWarnings
+);
+router.patch(
+  '/warnings/:id/acknowledge',
+  protect,
+  authorize(ROLES.SHOP_OWNER),
+  requireShopOwner,
+  acknowledgeMyShopWarning
 );
 router.get(
   '/dashboard',

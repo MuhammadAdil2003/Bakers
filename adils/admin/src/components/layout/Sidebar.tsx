@@ -19,9 +19,11 @@ import {
   ChevronRight,
   Sparkles,
   Store,
+  AlertTriangle,
 } from 'lucide-react';
 import { dashboardApi } from '../../api/dashboardApi';
 import { notificationsApi } from '../../api/notificationsApi';
+import { complaintsApi } from '../../api/complaintsApi';
 
 interface SidebarProps {
   isCollapsed: boolean;
@@ -36,24 +38,33 @@ export function Sidebar({
   isMobileOpen,
   onCloseMobile,
 }: SidebarProps) {
-  const [badges, setBadges] = useState<{ pendingOrders: number; pendingRequests: number; unreadNotifs: number }>({
+  const [badges, setBadges] = useState<{
+    pendingOrders: number;
+    pendingRequests: number;
+    unreadNotifs: number;
+    openComplaints: number;
+  }>({
     pendingOrders: 0,
     pendingRequests: 0,
     unreadNotifs: 0,
+    openComplaints: 0,
   });
 
   useEffect(() => {
     async function fetchBadges() {
       try {
-        const [statsRes, notifRes] = await Promise.all([
+        const [statsRes, notifRes, complaintsRes] = await Promise.all([
           dashboardApi.getStats(),
           notificationsApi.getAll(),
+          complaintsApi.getAll('open').catch(() => null),
         ]);
         const pendingOrders = statsRes.success ? statsRes.stats.pendingOrders : 0;
         const pendingRequests = statsRes.success ? statsRes.stats.pendingCustomRequests : 0;
         const unreadNotifs = notifRes.success ? notifRes.notifications.filter((n) => !n.read).length : 0;
+        const openComplaints =
+          complaintsRes?.data?.counts?.open ?? complaintsRes?.counts?.open ?? 0;
 
-        setBadges({ pendingOrders, pendingRequests, unreadNotifs });
+        setBadges({ pendingOrders, pendingRequests, unreadNotifs, openComplaints });
       } catch {
         // quiet fallback
       }
@@ -155,6 +166,20 @@ export function Sidebar({
             <NavLink to="/admin/shop-requests" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Shop Requests' : undefined}>
               <Store className="w-4 h-4 shrink-0" />
               {!isCollapsed && <span>Shop Requests</span>}
+            </NavLink>
+
+            <NavLink to="/admin/complaints" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Complaints' : undefined}>
+              {({ isActive }) => (
+                <>
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  {!isCollapsed && (
+                    <>
+                      <span>Complaints</span>
+                      {renderBadge(badges.openComplaints, isActive)}
+                    </>
+                  )}
+                </>
+              )}
             </NavLink>
 
             <NavLink to="/admin/products" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Products' : undefined}>

@@ -127,7 +127,7 @@ export default function SignUpScreen({ onNavigate }: SignUpScreenProps) {
           value={fullName}
           onChangeText={setFullName}
           placeholder="Your full name"
-          placeholderTextColor="#9b84b2"
+          placeholderTextColor="#817B8D"
           autoComplete="name"
           textContentType="name"
           editable={!loading}
@@ -145,7 +145,7 @@ export default function SignUpScreen({ onNavigate }: SignUpScreenProps) {
           value={email}
           onChangeText={setEmail}
           placeholder="you@example.com"
-          placeholderTextColor="#9b84b2"
+          placeholderTextColor="#817B8D"
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
@@ -166,7 +166,7 @@ export default function SignUpScreen({ onNavigate }: SignUpScreenProps) {
             value={password}
             onChangeText={setPassword}
             placeholder="Create a password"
-            placeholderTextColor="#9b84b2"
+            placeholderTextColor="#817B8D"
             secureTextEntry={!passwordVisible}
             autoCapitalize="none"
             autoComplete="new-password"
@@ -182,9 +182,9 @@ export default function SignUpScreen({ onNavigate }: SignUpScreenProps) {
             accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
           >
             {passwordVisible ? (
-              <Eye size={21} color="#52305f" />
+              <Eye size={21} color="#756390" />
             ) : (
-              <EyeOff size={21} color="#52305f" />
+              <EyeOff size={21} color="#756390" />
             )}
           </Pressable>
         </View>
@@ -213,7 +213,7 @@ export default function SignUpScreen({ onNavigate }: SignUpScreenProps) {
         style={[styles.signUpButton, signUpAnimatedStyle]}
       >
         <LinearGradient
-          colors={['#7046A5', '#5A3788']}
+          colors={['#3A275C', '#7046A5']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.signUpButtonGradient}
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   inputLabel: {
-    color: '#28153e',
+    color: '#292536',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -316,9 +316,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 26,
     borderWidth: 1,
-    borderColor: '#e8d9f6',
-    backgroundColor: '#f8f2fb',
-    color: '#29183d',
+    borderColor: '#E8E2ED',
+    backgroundColor: '#FFFFFF',
+    color: '#292536',
     fontSize: 14,
   },
   passwordInput: {
@@ -329,13 +329,13 @@ const styles = StyleSheet.create({
     paddingRight: 16,
     borderRadius: 26,
     borderWidth: 1,
-    borderColor: '#e8d9f6',
-    backgroundColor: '#f8f2fb',
+    borderColor: '#E8E2ED',
+    backgroundColor: '#FFFFFF',
   },
   passwordTextInput: {
     flex: 1,
     height: '100%',
-    color: '#29183d',
+    color: '#292536',
     fontSize: 14,
   },
   termsRow: {
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#d9c7e9',
+    borderColor: '#E4D9EA',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   errorText: {
-    color: '#b42336',
+    color: '#E5484D',
     fontSize: 12,
     textAlign: 'center',
     marginBottom: 12,
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     overflow: 'hidden',
     marginBottom: 10,
-    shadowColor: '#4A3260',
+    shadowColor: '#3B2952',
     shadowOpacity: 0.2,
     shadowRadius: 11,
     shadowOffset: { width: 0, height: 6 },
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EEE8F5',
   },
   separatorText: {
-    color: '#482a63',
+    color: '#7046A5',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     borderWidth: 1,
-    borderColor: '#D8C8E5',
+    borderColor: '#E4D9EA',
     borderRadius: 24,
     backgroundColor: '#FFFFFF',
   },

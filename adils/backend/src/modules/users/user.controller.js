@@ -3,6 +3,7 @@ import { ApiResponse } from '../../utils/ApiResponse.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import {
   changeUserPasswordSchema,
+  deleteUserAccountSchema,
   updateUserPaymentDetailsSchema,
   updateUserSchema,
 } from './user.validation.js';
@@ -36,6 +37,16 @@ export const changeUserPassword = asyncHandler(async (req, res) => {
 
   await UserService.changePassword(req.user._id, value);
   res.status(200).json(new ApiResponse(200, null, 'Password changed successfully'));
+});
+
+export const deleteProfile = asyncHandler(async (req, res) => {
+  const { error, value } = deleteUserAccountSchema.validate(req.body);
+  if (error) {
+    throw new ApiError(400, error.details[0].message);
+  }
+
+  await UserService.deleteAccount(req.user._id, value);
+  res.status(200).json(new ApiResponse(200, null, 'Account deleted successfully'));
 });
 
 export const getProfilePaymentDetails = asyncHandler(async (req, res) => {

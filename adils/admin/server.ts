@@ -2132,6 +2132,32 @@ export function setupApiRoutes(app: express.Express): void {
     filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     res.json({ success: true, count: filtered.length, logs: filtered });
   });
+
+  // Fallback in-memory endpoints for standalone server mode
+  const standaloneComplaints: any[] = [];
+
+  app.get('/api/v1/admin/complaints', requireAdminAuth, (req: Request, res: Response) => {
+    const status = (req.query.status as string) || 'all';
+    const filtered =
+      status === 'all' ? standaloneComplaints : standaloneComplaints.filter((c) => c.status === status);
+    res.json({
+      success: true,
+      data: {
+        complaints: filtered,
+        counts: {
+          all: standaloneComplaints.length,
+          open: standaloneComplaints.filter((c) => c.status === 'open').length,
+          under_review: standaloneComplaints.filter((c) => c.status === 'under_review').length,
+          resolved: standaloneComplaints.filter((c) => c.status === 'resolved').length,
+          dismissed: standaloneComplaints.filter((c) => c.status === 'dismissed').length,
+        },
+      },
+    });
+  });
+
+  app.get('/api/v1/admin/shop-owners', requireAdminAuth, (_req: Request, res: Response) => {
+    res.json({ success: true, data: [], requests: [] });
+  });
 }
 
 // ==========================================

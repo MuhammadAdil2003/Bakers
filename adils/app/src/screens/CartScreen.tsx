@@ -4,14 +4,24 @@ import { formatCurrency } from '@/constants/currency';
 import { StatusBar } from 'expo-status-bar';
 import { useStripe } from '@/hooks/useAppStripe';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import {
-  Battery,
+  ArrowLeft,
+  ArrowRight,
   CheckCircle,
+  ChefHat,
+  Heart,
+  LockKeyhole,
+  MapPin,
   Minus,
+  Percent,
   Plus,
   ShoppingBag,
+  Star,
+  Tag,
+  Truck,
   Trash2,
-  Wifi
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform } from 'react-native';
@@ -33,10 +43,21 @@ interface CartItem {
   qty: number;
   image: string;
   baker: string;
+  rating?: number;
+  isPopular?: boolean;
+  isAvailable?: boolean;
 }
 
 export default function CartScreen() {
-  const { cartCount, setCartCount, clearCart, cartItems, updateCartQty, removeFromCart } = useAppStore();
+  const router = useRouter();
+  const {
+    clearCart,
+    cartItems,
+    updateCartQty,
+    removeFromCart,
+    savedItems,
+    toggleSaveItem,
+  } = useAppStore();
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<'cart' | 'address'>('cart');
@@ -157,49 +178,112 @@ export default function CartScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          {/* Custom Styled Status Bar */}
-          <View style={styles.statusBarMimic}>
-            <Text style={styles.statusBarTime}>9:41</Text>
-            <View style={styles.statusBarIcons}>
-              <View style={styles.signalIcon}>
-                <View style={[styles.signalBar, { height: 3 }]} />
-                <View style={[styles.signalBar, { height: 5 }]} />
-                <View style={[styles.signalBar, { height: 7 }]} />
-                <View style={[styles.signalBar, { height: 9 }]} />
-                <View style={[styles.signalBar, { height: 11 }]} />
-              </View>
-              <Wifi size={13} color="#ffffff" style={styles.iconMargin} />
-              <Battery size={15} color="#ffffff" />
-            </View>
-          </View>
-
-          {/* Title Row */}
+          <LinearGradient
+            colors={['#3A0F68', '#7529BB', '#A64BE0']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <Image
+            source={require('../../assets/images/home-featured-vanilla.png')}
+            style={styles.headerArtwork}
+            contentFit="cover"
+          />
+          <LinearGradient
+            colors={['rgba(55, 14, 96, 0.98)', 'rgba(86, 24, 145, 0.78)', 'rgba(100, 25, 160, 0.18)']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
           <View style={styles.titleRow}>
-            <Text style={styles.headerTitle}>My Cart</Text>
+            <Pressable
+              onPress={() => checkoutStep === 'address'
+                ? setCheckoutStep('cart')
+                : router.replace('/?tab=home')}
+              style={styles.headerBackButton}
+              accessibilityRole="button"
+              accessibilityLabel={checkoutStep === 'address' ? 'Back to cart' : 'Back to home'}
+            >
+              <ArrowLeft size={19} color="#ffffff" />
+            </Pressable>
+            <View style={styles.headerTextGroup}>
+              <Text style={styles.headerEyebrow}>Freshly baked for you</Text>
+              <Text style={styles.headerTitle}>
+                {checkoutStep === 'cart' ? 'My Cart' : 'Delivery Details'}
+              </Text>
+              <Text style={styles.headerSubtitle}>
+                {checkoutStep === 'cart' ? 'Review your items before checkout' : 'Where should we deliver your treats?'}
+              </Text>
+            </View>
+            <View style={styles.headerIconCircle}>
+              <ShoppingBag size={21} color="#ffffff" />
+            </View>
           </View>
         </View>
 
         {/* Content Body */}
         {checkoutStep === 'cart' ? (
           <View style={styles.contentBody}>
-            {cartItems.map((item) => (
+            {cartItems.map((item: CartItem) => (
               <View key={item.id} style={styles.cartCard}>
-                <Image
-                  source={
-                    item.image === 'local:chocolate-truffle-cake'
-                      ? require('../../assets/images/home-featured-chocolate.png')
-                      : item.image === 'local:vanilla-delight-cake'
-                        ? require('../../assets/images/home-featured-vanilla.png')
-                        : item.image
-                  }
-                  style={styles.cardImage}
-                  contentFit="cover"
-                />
+                <View style={styles.cartImageFrame}>
+                  <Image
+                    source={
+                      item.image === 'local:chocolate-truffle-cake'
+                        ? require('../../assets/images/home-featured-chocolate.png')
+                        : item.image === 'local:vanilla-delight-cake'
+                          ? require('../../assets/images/home-featured-vanilla.png')
+                          : item.image
+                    }
+                    style={styles.cardImage}
+                    contentFit="cover"
+                  />
+                  {item.isPopular && (
+                    <View style={styles.cartPopularBadge}>
+                      <Star size={10} color="#ffffff" fill="#ffffff" />
+                      <Text style={styles.cartPopularText}>Best Seller</Text>
+                    </View>
+                  )}
+                  <Pressable
+                    onPress={() => toggleSaveItem(item.title)}
+                    style={styles.cartFavoriteButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={savedItems.includes(item.title) ? `Remove ${item.title} from saved items` : `Save ${item.title}`}
+                  >
+                    <Heart
+                      size={16}
+                      color="#7046A5"
+                      fill={savedItems.includes(item.title) ? '#7046A5' : 'transparent'}
+                    />
+                  </Pressable>
+                </View>
                 <View style={styles.cardInfo}>
                   <Text style={styles.itemTitle} numberOfLines={1}>
                     {item.title}
                   </Text>
-                  <Text style={styles.itemAuthor}>By {item.baker}</Text>
+                  <View style={styles.itemAuthorRow}>
+                    <ChefHat size={14} color="#7046A5" />
+                    <Text style={styles.itemAuthor} numberOfLines={1}>By {item.baker}</Text>
+                  </View>
+                  {(item.rating !== undefined || item.isAvailable !== undefined) && (
+                    <View style={styles.itemMetaRow}>
+                      {item.rating !== undefined && (
+                        <View style={styles.ratingBadge}>
+                          <Star size={12} color="#F1AB38" fill="#F1AB38" />
+                          <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
+                        </View>
+                      )}
+                      {item.isAvailable !== undefined && (
+                        <View style={[styles.stockBadge, !item.isAvailable && styles.stockBadgeUnavailable]}>
+                          <Text style={[styles.stockText, !item.isAvailable && styles.stockTextUnavailable]}>
+                            {item.isAvailable ? 'In Stock' : 'Unavailable'}
+                          </Text>
+                          <View style={[styles.stockDot, !item.isAvailable && styles.stockDotUnavailable]} />
+                        </View>
+                      )}
+                    </View>
+                  )}
                   <Text style={styles.itemPrice}>{formatCurrency(Number(item.price))}</Text>
 
                   {/* Counter and Delete Row */}
@@ -226,36 +310,67 @@ export default function CartScreen() {
                 <ShoppingBag size={48} color="#7a798a" style={styles.emptyIcon} />
                 <Text style={styles.emptyCartTitle}>Your cart is empty</Text>
                 <Text style={styles.emptyCartSubtitle}>Browse featured baking items to add treats!</Text>
+                <Pressable onPress={() => router.push('/products')} style={styles.browseProductsButton}>
+                  <Text style={styles.browseProductsText}>Browse Products</Text>
+                  <ArrowRight size={16} color="#ffffff" />
+                </Pressable>
               </View>
             )}
 
             {cartItems.length > 0 && (
               <>
                 {/* Order Summary */}
-                <Text style={styles.sectionTitle}>Order Summary</Text>
                 <View style={styles.summaryCard}>
+                  <View style={styles.summaryHeading}>
+                    <View style={styles.summaryIcon}>
+                      <CheckCircle size={19} color="#ffffff" />
+                    </View>
+                    <Text style={styles.sectionTitle}>Order Summary</Text>
+                    <View style={styles.summaryHeadingRule} />
+                  </View>
                   <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>Subtotal</Text>
+                    <View style={styles.summaryLabelGroup}>
+                      <ShoppingBag size={17} color="#7046A5" />
+                      <Text style={styles.summaryLabel}>Subtotal</Text>
+                    </View>
                     <Text style={styles.summaryValue}>{formatCurrency(subtotal)}</Text>
                   </View>
                   <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>Delivery Fee</Text>
+                    <View style={styles.summaryLabelGroup}>
+                      <Truck size={18} color="#7046A5" />
+                      <Text style={styles.summaryLabel}>Delivery Fee</Text>
+                    </View>
                     <Text style={styles.summaryValue}>{formatCurrency(delivery)}</Text>
                   </View>
                   <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>Estimated Tax (8%)</Text>
+                    <View style={styles.summaryLabelGroup}>
+                      <Percent size={17} color="#7046A5" />
+                      <Text style={styles.summaryLabel}>Estimated Tax (8%)</Text>
+                    </View>
                     <Text style={styles.summaryValue}>{formatCurrency(tax)}</Text>
                   </View>
                   <View style={styles.summaryDivider} />
                   <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>Total Price</Text>
+                    <View style={styles.totalLabelGroup}>
+                      <Tag size={20} color="#7C35C6" fill="#7C35C6" />
+                      <Text style={styles.totalLabel}>Total Price</Text>
+                    </View>
                     <Text style={styles.totalValue}>{formatCurrency(grandTotal)}</Text>
                   </View>
                 </View>
 
                 {/* Proceed to Address CTA */}
                 <Pressable onPress={() => setCheckoutStep('address')} style={styles.checkoutBtn}>
-                  <Text style={styles.checkoutBtnText}>Proceed to Checkout</Text>
+                  <LinearGradient
+                    colors={['#A83BE5', '#7016BF', '#5412A5']}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.checkoutBtnGradient}
+                  >
+                    <LockKeyhole size={20} color="#ffffff" />
+                    <Text style={styles.checkoutBtnText}>Proceed to Checkout</Text>
+                    <ArrowRight size={21} color="#ffffff" />
+                  </LinearGradient>
                 </Pressable>
               </>
             )}
@@ -309,11 +424,21 @@ export default function CartScreen() {
               disabled={isPaying}
               style={[styles.checkoutBtn, isPaying && { opacity: 0.6 }]}
             >
-              <Text style={styles.checkoutBtnText}>{isPaying ? 'Processing...' : 'Pay with Stripe'}</Text>
+              <LinearGradient
+                colors={['#A83BE5', '#7016BF', '#5412A5']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.checkoutBtnGradient}
+              >
+                <LockKeyhole size={19} color="#ffffff" />
+                <Text style={styles.checkoutBtnText}>{isPaying ? 'Processing...' : 'Pay with Stripe'}</Text>
+                <ArrowRight size={20} color="#ffffff" />
+              </LinearGradient>
             </Pressable>
 
-            <Pressable onPress={() => setCheckoutStep('cart')} style={[styles.checkoutBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#5c51f3', marginTop: 12 }]}>
-              <Text style={[styles.checkoutBtnText, { color: '#5c51f3' }]}>Back to Cart</Text>
+            <Pressable onPress={() => setCheckoutStep('cart')} style={styles.backToCartBtn}>
+              <ArrowLeft size={16} color="#7046A5" />
+              <Text style={styles.backToCartText}>Back to Cart</Text>
             </Pressable>
           </View>
         )}
@@ -349,125 +474,237 @@ export default function CartScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f8ff',
+    backgroundColor: '#FAF8FC',
   },
   scrollContainer: {
     flexGrow: 1,
     width: '100%',
+    paddingBottom: 18,
   },
   header: {
-    backgroundColor: '#5c51f3',
-    paddingBottom: 20,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    marginBottom: 20,
+    backgroundColor: '#57208B',
+    paddingTop: 16,
+    paddingBottom: 22,
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
+    marginBottom: 18,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  statusBarMimic: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    marginBottom: 16,
-  },
-  statusBarTime: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: 'DM Sans',
-  },
-  statusBarIcons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconMargin: {
-    marginRight: 4,
-    marginLeft: 4,
-  },
-  signalIcon: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    width: 14,
-    height: 14,
-    justifyContent: 'space-between',
-  },
-  signalBar: {
-    width: 2,
-    backgroundColor: '#ffffff',
-    borderRadius: 0.5,
+  headerArtwork: {
+    position: 'absolute',
+    top: -18,
+    right: -24,
+    width: '66%',
+    height: 190,
+    opacity: 0.78,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+  headerBackButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTextGroup: {
+    flex: 1,
+  },
+  headerEyebrow: {
+    color: '#F1DFFF',
+    fontSize: 12,
+    fontStyle: 'italic',
+    fontFamily: 'serif',
+    marginBottom: 1,
   },
   headerTitle: {
-    fontSize: 22,
-    fontWeight: '700',
     color: '#ffffff',
-    fontFamily: 'DM Sans',
+    fontSize: 27,
+    lineHeight: 31,
+    fontWeight: '800',
+    fontFamily: 'serif',
+  },
+  headerSubtitle: {
+    color: '#F1DFFF',
+    fontSize: 12,
+    fontStyle: 'italic',
+    fontFamily: 'serif',
+    marginTop: 2,
+  },
+  headerIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contentBody: {
+    paddingHorizontal: 18,
   },
   inputGroup: {
     marginBottom: 16,
   },
   inputLabel: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#1c1b24',
+    fontWeight: '700',
+    color: '#3A275C',
     marginBottom: 6,
     fontFamily: 'DM Sans',
   },
   textInput: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e2e0ff',
-    borderRadius: 12,
-    height: 52,
+    borderColor: '#E4D9EA',
+    borderRadius: 14,
+    height: 50,
     paddingHorizontal: 16,
     fontSize: 14,
-    color: '#1c1b24',
+    color: '#292536',
     fontFamily: 'DM Sans',
-  },
-  contentBody: {
-    paddingHorizontal: 24,
   },
   cartCard: {
     flexDirection: 'row',
     backgroundColor: '#ffffff',
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
-    padding: 12,
-    marginBottom: 16,
+    borderColor: '#F1ECF5',
+    padding: 10,
+    marginBottom: 14,
     alignItems: 'center',
+    shadowColor: '#3B2952',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  cartImageFrame: {
+    width: '40%',
+    height: 132,
+    borderRadius: 16,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#EEE8F5',
+    marginRight: 12,
   },
   cardImage: {
-    width: 80,
-    height: 80,
+    width: '100%',
+    height: '100%',
+  },
+  cartPopularBadge: {
+    position: 'absolute',
+    top: 7,
+    left: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#8D32C5',
     borderRadius: 12,
-    marginRight: 16,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+  },
+  cartPopularText: {
+    color: '#ffffff',
+    fontSize: 9,
+    fontWeight: '700',
+    fontFamily: 'DM Sans',
+  },
+  cartFavoriteButton: {
+    position: 'absolute',
+    right: 7,
+    bottom: 7,
+    width: 31,
+    height: 31,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardInfo: {
     flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
   },
   itemTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#3A275C',
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '800',
+    fontFamily: 'serif',
+  },
+  itemAuthorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
   },
   itemAuthor: {
-    fontSize: 11,
-    color: '#7a798a',
+    flexShrink: 1,
+    color: '#7046A5',
+    fontSize: 12,
     fontFamily: 'DM Sans',
-    marginTop: 2,
+  },
+  itemMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 7,
+  },
+  ratingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  ratingText: {
+    color: '#3A275C',
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: 'DM Sans',
+  },
+  stockBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#E9F8EE',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  stockBadgeUnavailable: {
+    backgroundColor: '#FFF0F0',
+  },
+  stockText: {
+    color: '#247A42',
+    fontSize: 10,
+    fontWeight: '700',
+    fontFamily: 'DM Sans',
+  },
+  stockTextUnavailable: {
+    color: '#B42318',
+  },
+  stockDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#39A95E',
+  },
+  stockDotUnavailable: {
+    backgroundColor: '#E5484D',
   },
   itemPrice: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#5c51f3',
+    color: '#7C35C6',
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: '800',
     fontFamily: 'DM Sans',
-    marginTop: 6,
+    marginTop: 7,
   },
   controlsRow: {
     flexDirection: 'row',
@@ -478,36 +715,41 @@ const styles = StyleSheet.create({
   counterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   counterBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#E4D9EA',
     alignItems: 'center',
     justifyContent: 'center',
   },
   counterBtnActive: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#5c51f3',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#7C35C6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   counterValue: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#1c1b24',
-    width: 16,
+    color: '#3A275C',
+    width: 20,
     textAlign: 'center',
     fontFamily: 'DM Sans',
   },
   deleteBtn: {
-    padding: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFF0F0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyCartContainer: {
     alignItems: 'center',
@@ -523,6 +765,23 @@ const styles = StyleSheet.create({
     color: '#1c1b24',
     fontFamily: 'DM Sans',
   },
+  browseProductsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#7C35C6',
+    borderRadius: 22,
+    paddingHorizontal: 20,
+    height: 42,
+    marginTop: 16,
+  },
+  browseProductsText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: 'DM Sans',
+  },
   emptyCartSubtitle: {
     fontSize: 12,
     color: '#7a798a',
@@ -532,69 +791,141 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
-    marginTop: 12,
-    marginBottom: 12,
+    flexShrink: 0,
+    fontSize: 21,
+    fontWeight: '800',
+    color: '#3A275C',
+    fontFamily: 'serif',
   },
   summaryCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
-    padding: 16,
-    marginBottom: 20,
+    borderColor: '#F1ECF5',
+    padding: 14,
+    marginBottom: 18,
+    shadowColor: '#3B2952',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  summaryHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  summaryIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#8D32C5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summaryHeadingRule: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#D9B9F2',
+    marginLeft: 2,
   },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    alignItems: 'center',
+    marginBottom: 13,
+  },
+  summaryLabelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   summaryLabel: {
-    fontSize: 12,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    fontSize: 14,
+    color: '#4E3A67',
+    fontFamily: 'serif',
   },
   summaryValue: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1c1b24',
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#3A275C',
     fontFamily: 'DM Sans',
   },
   summaryDivider: {
     height: 1,
-    backgroundColor: '#e2e0ff',
-    marginVertical: 10,
+    backgroundColor: '#E4D9EA',
+    marginVertical: 5,
   },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    backgroundColor: '#F3E5FF',
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    marginTop: 6,
+  },
+  totalLabelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   totalLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#3A275C',
+    fontFamily: 'serif',
   },
   totalValue: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#5c51f3',
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#7C35C6',
     fontFamily: 'DM Sans',
   },
   checkoutBtn: {
-    backgroundColor: '#5c51f3',
-    borderRadius: 14,
-    height: 50,
+    height: 54,
+    borderRadius: 28,
+    overflow: 'hidden',
+    marginBottom: 14,
+    shadowColor: '#6B24B2',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.24,
+    shadowRadius: 9,
+    elevation: 5,
+  },
+  checkoutBtnGradient: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
   },
   checkoutBtnText: {
     color: '#ffffff',
-    fontSize: 14,
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: 'serif',
+  },
+  backToCartBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#D9B9F2',
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    height: 46,
+    marginTop: 4,
+  },
+  backToCartText: {
+    color: '#7046A5',
+    fontSize: 13,
     fontWeight: '700',
     fontFamily: 'DM Sans',
   },

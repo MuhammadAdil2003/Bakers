@@ -33,6 +33,6 @@ export const updateShopOrderItemStatusSchema = Joi.object({
       ORDER_STATUS.OUT_FOR_DELIVERY,
       ORDER_STATUS.DELIVERED,
       ORDER_STATUS.CANCELLED
-    )
-    .required(),
-}).unknown(false);
+    ),
+  estimatedDeliveryAt: Joi.date().iso().min('now').allow(null),
+}).or('status', 'estimatedDeliveryAt').unknown(false);

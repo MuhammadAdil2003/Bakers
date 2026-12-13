@@ -9,6 +9,7 @@ import {
   updateUserStatus,
   updateProfileAvatar,
   changeUserPassword,
+  deleteProfile,
   getProfilePaymentDetails,
   updateProfilePaymentDetails,
 } from './user.controller.js';
@@ -23,6 +24,7 @@ router.use(protect);
 
 router.get('/profile', getProfile);
 router.put('/profile', updateProfile);
+router.delete('/profile', deleteProfile);
 router.post('/profile/avatar', upload.single('image'), updateProfileAvatar);
 router.patch('/profile/password', changeUserPassword);
 router.get('/profile/payment-details', getProfilePaymentDetails);

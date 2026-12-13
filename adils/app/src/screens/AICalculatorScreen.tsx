@@ -11,6 +11,7 @@ import {
   Plus,
   Sparkles,
 } from 'lucide-react-native';
+import { BakeryHeader, headerIconStyle } from '@/components/BakeryHeader';
 import { useState } from 'react';
 import {
   Pressable,
@@ -111,31 +112,21 @@ export default function AICalculatorScreen({ onClose }: AICalculatorScreenProps)
         bounces={true}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header Section */}
-        <View style={styles.header}>
-          {/* Title Row */}
-          <View style={styles.titleRow}>
-            <Pressable onPress={onClose} style={styles.backButton} hitSlop={12}>
+        <BakeryHeader
+          eyebrow="Smart recipe scaling & costing"
+          title="AI Ingredient Calculator"
+          left={
+            <Pressable onPress={onClose} style={headerIconStyle} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
               <ArrowLeft size={20} color="#ffffff" />
             </Pressable>
-            <View style={styles.titleInfo}>
-              <View style={styles.headerTitleRow}>
-                <View style={styles.sparkleIconWrapper}>
-                  <Sparkles size={16} color="#7046A5" fill="#7046A5" />
-                </View>
-                <Text style={styles.headerTitle}>AI Ingredient Calculator</Text>
-              </View>
-              <Text style={styles.headerSubtitle}>Smart recipe scaling & costing</Text>
-            </View>
-          </View>
-
-          {/* AI Banner Status */}
+          }
+        >
           <View style={styles.aiStatusBanner}>
-            <Sparkles size={14} color="#7046A5" style={styles.bannerIcon} />
+            <Sparkles size={14} color="#ffffff" style={styles.bannerIcon} />
             <Text style={styles.aiStatusText}>AI-powered scaling engine active</Text>
             <View style={styles.statusDot} />
           </View>
-        </View>
+        </BakeryHeader>
 
         {/* Form Body */}
         <View style={styles.contentBody}>
@@ -276,7 +267,7 @@ export default function AICalculatorScreen({ onClose }: AICalculatorScreenProps)
             <View style={styles.tableHeaderRow}>
               <Text style={[styles.tableHeaderCell, { flex: 2 }]}>Ingredient</Text>
               <Text style={[styles.tableHeaderCell, { textAlign: 'right' }]}>Weight</Text>
-              <Text style={[styles.tableHeaderCell, { textAlign: 'right', color: '#ddddff' }]}>Bakers%</Text>
+              <Text style={[styles.tableHeaderCell, { textAlign: 'right', color: '#EEE8F5' }]}>Bakers%</Text>
               <Text style={[styles.tableHeaderCell, { textAlign: 'right' }]}>Cost</Text>
             </View>
 
@@ -411,8 +402,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 14,
-    marginHorizontal: 24,
+    borderRadius: 20,
     paddingVertical: 10,
     paddingHorizontal: 16,
   },
@@ -430,10 +420,11 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#28a745',
+    backgroundColor: '#2E9E5B',
   },
   contentBody: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
+    paddingTop: 6,
     paddingBottom: 32,
   },
   sectionTitle: {

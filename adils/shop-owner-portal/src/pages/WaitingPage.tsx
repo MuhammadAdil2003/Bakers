@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Clock3, Loader2, RefreshCw } from 'lucide-react';
-import { shopOwnerApi } from '../api/shopOwnerApi';
+import { AlertCircle, CheckCircle2, Clock3, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { shopOwnerApi, type ShopOwnerWarning } from '../api/shopOwnerApi';
 import { useShopOwnerAuth } from '../context/ShopOwnerAuthContext';
 import { Brand } from '../components/Brand';
 
@@ -35,6 +35,7 @@ const statusContent = {
 export function WaitingPage() {
   const { user, setUser, clearSession } = useShopOwnerAuth();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [warnings, setWarnings] = useState<ShopOwnerWarning[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -42,6 +43,9 @@ export function WaitingPage() {
     shopOwnerApi.getProfile()
       .then((profile) => { if (active) setUser(profile); })
       .catch((requestError) => { if (active) setError(requestError instanceof Error ? requestError.message : 'Unable to refresh application status.'); });
+    shopOwnerApi.getWarnings()
+      .then((list) => { if (active) setWarnings(list); })
+      .catch(() => {});
     return () => { active = false; };
   }, [setUser]);
 
@@ -84,7 +88,23 @@ export function WaitingPage() {
             {status === 'rejected' && user.shop.rejectionReason && (
               <p className="mt-2 rounded-md border border-rose-100 bg-white p-3 text-rose-700">{user.shop.rejectionReason}</p>
             )}
+            {status === 'suspended' && user.shop.suspensionReason && (
+              <p className="mt-2 rounded-md border border-rose-100 bg-white p-3 text-rose-700">Reason: {user.shop.suspensionReason}</p>
+            )}
           </div>
+          {warnings.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {warnings.slice(0, 3).map((w) => (
+                <div key={w._id} className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <ShieldAlert className="h-3.5 w-3.5 text-amber-700" />
+                    <span>{w.title}</span>
+                  </div>
+                  <p className="mt-1 text-amber-900">{w.message}</p>
+                </div>
+              ))}
+            </div>
+          )}
           {error && <p role="alert" className="mt-4 text-xs text-rose-700">{error}</p>}
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             {status === 'approved' && <Link to="/dashboard" className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white">Continue</Link>}

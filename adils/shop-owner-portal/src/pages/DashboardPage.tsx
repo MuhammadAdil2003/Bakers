@@ -4,13 +4,15 @@ import {
   AlertCircle,
   ArrowUpRight,
   BarChart3,
+  Check,
   Loader2,
   Package,
   RefreshCw,
+  ShieldAlert,
   ShoppingBag,
   TrendingUp,
 } from 'lucide-react';
-import { shopOwnerApi, type ShopOwnerDashboard } from '../api/shopOwnerApi';
+import { shopOwnerApi, type ShopOwnerDashboard, type ShopOwnerWarning } from '../api/shopOwnerApi';
 import { PortalLayout } from '../components/PortalLayout';
 import { useShopOwnerAuth } from '../context/ShopOwnerAuthContext';
 
@@ -21,6 +23,7 @@ function money(value: number) {
 export function DashboardPage() {
   const { user } = useShopOwnerAuth();
   const [dashboard, setDashboard] = useState<ShopOwnerDashboard | null>(null);
+  const [warnings, setWarnings] = useState<ShopOwnerWarning[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -28,13 +31,27 @@ export function DashboardPage() {
     setIsLoading(true);
     setError('');
     try {
-      setDashboard(await shopOwnerApi.getDashboard());
+      const [dashData, warningList] = await Promise.all([
+        shopOwnerApi.getDashboard(),
+        shopOwnerApi.getWarnings().catch(() => [] as ShopOwnerWarning[]),
+      ]);
+      setDashboard(dashData);
+      setWarnings(warningList);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to load dashboard data.');
     } finally {
       setIsLoading(false);
     }
   }, []);
+
+  const acknowledgeWarning = async (warningId: string) => {
+    try {
+      const updated = await shopOwnerApi.acknowledgeWarning(warningId);
+      setWarnings((prev) => prev.map((w) => (w._id === warningId ? updated : w)));
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     void loadDashboard();
@@ -69,6 +86,34 @@ export function DashboardPage() {
             <span className="flex-1">{error}</span>
             <button type="button" onClick={() => void loadDashboard()} className="font-semibold underline">Retry</button>
           </div>
+        )}
+
+        {warnings.some((w) => !w.acknowledged) && (
+          <section className="space-y-2">
+            {warnings.filter((w) => !w.acknowledged).map((w) => (
+              <div
+                key={w._id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+              >
+                <div className="flex items-start gap-2.5">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <div>
+                    <p className="font-bold">
+                      Main Admin {w.severity.replace('_', ' ').toUpperCase()}: {w.title}
+                    </p>
+                    <p className="mt-0.5 text-amber-900">{w.message}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void acknowledgeWarning(w._id)}
+                  className="inline-flex shrink-0 items-center gap-1.5 self-start sm:self-center rounded-lg bg-amber-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-800"
+                >
+                  <Check className="h-3.5 w-3.5" /> Acknowledge
+                </button>
+              </div>
+            ))}
+          </section>
         )}
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

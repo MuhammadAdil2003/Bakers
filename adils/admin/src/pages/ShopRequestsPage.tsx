@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Loader2, RefreshCw, Store, X } from 'lucide-react';
+import { Check, Loader2, PauseCircle, PlayCircle, RefreshCw, ShieldAlert, Store, Trash2, X } from 'lucide-react';
 import { shopOwnersApi, ShopOwnerRequest, ShopOwnerStatus } from '../api/shopOwnersApi';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ErrorState } from '../components/common/ErrorState';
 import { EmptyState } from '../components/common/EmptyState';
 import { useToast } from '../context/ToastContext';
@@ -15,6 +16,11 @@ export function ShopRequestsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ShopOwnerRequest | null>(null);
+  const [warnTarget, setWarnTarget] = useState<ShopOwnerRequest | null>(null);
+  const [warnSeverity, setWarnSeverity] = useState<'notice' | 'warning' | 'final_warning'>('warning');
+  const [warnTitle, setWarnTitle] = useState('');
+  const [warnMessage, setWarnMessage] = useState('');
   const { success, error: toastError } = useToast();
 
   const loadRequests = async () => {
@@ -38,18 +44,57 @@ export function ShopRequestsPage() {
     request: ShopOwnerRequest,
     status: Exclude<ShopOwnerStatus, 'pending'>
   ) => {
-    const reason = status === 'rejected'
-      ? window.prompt('Enter a reason for rejecting this shop request:')?.trim()
-      : '';
+    const reason =
+      status === 'rejected'
+        ? window.prompt('Enter a reason for rejecting this shop request:')?.trim()
+        : status === 'suspended'
+          ? window.prompt('Enter a reason for suspending this shop (optional):')?.trim() || ''
+          : '';
     if (status === 'rejected' && !reason) return;
 
     setUpdatingId(request._id);
     try {
       await shopOwnersApi.updateStatus(request._id, status, reason || '');
-      success(`Shop request ${status}.`);
+      success(`Shop status updated to ${status}.`);
       await loadRequests();
     } catch (requestError: any) {
       toastError(requestError.message || 'Unable to update shop request.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleDeleteShop = async () => {
+    if (!deleteTarget) return;
+    setUpdatingId(deleteTarget._id);
+    try {
+      await shopOwnersApi.deleteShop(deleteTarget._id);
+      success(`Shop "${deleteTarget.shop.name}" deleted.`);
+      setDeleteTarget(null);
+      await loadRequests();
+    } catch (requestError: any) {
+      toastError(requestError.message || 'Unable to delete shop.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleIssueWarning = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!warnTarget) return;
+    setUpdatingId(warnTarget._id);
+    try {
+      await shopOwnersApi.warnShop(warnTarget._id, {
+        severity: warnSeverity,
+        title: warnTitle.trim(),
+        message: warnMessage.trim(),
+      });
+      success(`Warning issued to "${warnTarget.shop.name}".`);
+      setWarnTarget(null);
+      setWarnTitle('');
+      setWarnMessage('');
+    } catch (requestError: any) {
+      toastError(requestError.message || 'Unable to issue warning.');
     } finally {
       setUpdatingId(null);
     }
@@ -153,7 +198,15 @@ export function ShopRequestsPage() {
                     </span>
                   ) : (
                     <>
-                      {request.shop.status !== 'approved' && (
+                      {request.shop.status === 'suspended' ? (
+                        <button
+                          type="button"
+                          onClick={() => updateStatus(request, 'approved')}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          <PlayCircle className="h-3.5 w-3.5" /> Reactivate
+                        </button>
+                      ) : request.shop.status !== 'approved' && (
                         <button
                           type="button"
                           onClick={() => updateStatus(request, 'approved')}
@@ -162,7 +215,7 @@ export function ShopRequestsPage() {
                           <Check className="h-3.5 w-3.5" /> Approve
                         </button>
                       )}
-                      {request.shop.status !== 'rejected' && (
+                      {request.shop.status === 'pending' && (
                         <button
                           type="button"
                           onClick={() => updateStatus(request, 'rejected')}
@@ -171,15 +224,34 @@ export function ShopRequestsPage() {
                           <X className="h-3.5 w-3.5" /> Reject
                         </button>
                       )}
-                      {request.shop.status !== 'suspended' && request.shop.status === 'approved' && (
+                      {request.shop.status === 'approved' && (
                         <button
                           type="button"
                           onClick={() => updateStatus(request, 'suspended')}
-                          className="rounded-lg border border-stone-200 dark:border-stone-700 px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100"
                         >
-                          Suspend
+                          <PauseCircle className="h-3.5 w-3.5" /> Suspend
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWarnTarget(request);
+                          setWarnSeverity('warning');
+                          setWarnTitle('');
+                          setWarnMessage('');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 dark:border-stone-700 px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800"
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5 text-amber-600" /> Warn
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(request)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 dark:border-rose-900 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </button>
                     </>
                   )}
                 </div>
@@ -188,6 +260,85 @@ export function ShopRequestsPage() {
           ))
         )}
       </div>
+
+      {warnTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-xs">
+          <form
+            onSubmit={handleIssueWarning}
+            className="bg-white dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-800 shadow-xl max-w-md w-full p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100">
+                Issue Warning to {warnTarget.shop.name}
+              </h3>
+              <button type="button" onClick={() => setWarnTarget(null)} className="text-stone-400 hover:text-stone-600">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">Severity</label>
+              <select
+                value={warnSeverity}
+                onChange={(e) => setWarnSeverity(e.target.value as 'notice' | 'warning' | 'final_warning')}
+                className="w-full rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-2 text-xs text-stone-900 dark:text-stone-100"
+              >
+                <option value="notice">Notice</option>
+                <option value="warning">Official Warning</option>
+                <option value="final_warning">Final Warning</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">Title</label>
+              <input
+                type="text"
+                required
+                value={warnTitle}
+                onChange={(e) => setWarnTitle(e.target.value)}
+                placeholder="e.g., Hygiene or packaging notice"
+                className="w-full rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-2 text-xs text-stone-900 dark:text-stone-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-700 dark:text-stone-300 mb-1">Message</label>
+              <textarea
+                rows={4}
+                required
+                value={warnMessage}
+                onChange={(e) => setWarnMessage(e.target.value)}
+                placeholder="Write warning instructions for the shop owner..."
+                className="w-full rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-2 text-xs text-stone-900 dark:text-stone-100"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setWarnTarget(null)}
+                className="px-4 py-2 rounded-lg text-xs font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={updatingId === warnTarget._id}
+                className="px-4 py-2 rounded-lg bg-amber-600 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                Send Warning
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        title={`Delete shop "${deleteTarget?.shop.name}"?`}
+        message="This permanently removes the shop owner account and all products belonging to this shop."
+        confirmLabel="Delete Shop"
+        variant="danger"
+        isLoading={Boolean(deleteTarget && updatingId === deleteTarget._id)}
+        onConfirm={() => void handleDeleteShop()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

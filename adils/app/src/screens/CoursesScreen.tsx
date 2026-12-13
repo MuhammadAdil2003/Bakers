@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle,
   ChefHat,
+  GraduationCap,
   Clock,
   ExternalLink,
   FileText,
@@ -17,6 +18,8 @@ import {
   Video,
   X,
 } from 'lucide-react-native';
+import { BakeryHeader, headerIconStyle } from '@/components/BakeryHeader';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -56,6 +59,8 @@ interface CourseItem {
   duration?: string;
   category?: string;
   tag?: string;
+  level?: string;
+  difficulty?: string;
   rating?: number;
   progress?: number;
   price?: number;
@@ -78,6 +83,41 @@ const FALLBACK_IMAGE =
 const FALLBACK_AVATAR =
   'https://storage.googleapis.com/banani-avatars/avatar/female/25-35/East Asian/2';
 const CATEGORY_ORDER = ['All', 'Bread Basics', 'Cake Decorating', 'Cookies', 'Pastries'];
+const getCategoryIcon = (category: string) => {
+  const value = category.toLowerCase();
+  if (value.includes('bread')) return '🍞';
+  if (value.includes('cake') || value.includes('dessert')) return '🧁';
+  if (value.includes('cookie')) return '🍪';
+  if (value.includes('pastr')) return '🥐';
+  return '';
+};
+
+function CourseWhisk() {
+  return (
+    <Svg width={108} height={86} viewBox="0 0 108 86" style={styles.courseWhisk}>
+      <Circle cx="88" cy="12" r="3" fill="#F3D9FF" opacity={0.8} />
+      <Circle cx="77" cy="5" r="2" fill="#F3D9FF" opacity={0.7} />
+      <Circle cx="98" cy="24" r="2" fill="#F3D9FF" opacity={0.65} />
+      <Path
+        d="M57 45 C42 31 43 15 53 5 C65 16 67 31 57 45 M57 45 C49 25 54 11 67 4 C76 18 70 34 57 45 M57 45 C57 23 66 10 79 9 C83 25 72 39 57 45 M57 45 C65 25 78 19 90 22 C89 36 73 43 57 45 M57 45 C69 32 84 31 96 39 C89 51 71 50 57 45"
+        fill="none"
+        stroke="#F3D9FF"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={0.78}
+      />
+      <Path
+        d="M57 45 L18 79 M54 47 L59 52 M50 51 L55 56"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth={3}
+        strokeLinecap="round"
+        opacity={0.86}
+      />
+    </Svg>
+  );
+}
 
 const getId = (c: CourseItem) => (c._id || c.id) as string;
 const isFreeCourse = (c: CourseItem) => !c.price || c.price <= 0;
@@ -426,10 +466,8 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
         <Text style={styles.ownedBadgeText}>Unlocked</Text>
       </View>
     ) : (
-      <View style={styles.lockScrim}>
-        <View style={styles.lockCircle}>
-          <Lock size={22} color="#ffffff" />
-        </View>
+      <View style={styles.lockedBadge}>
+        <Lock size={10} color="#ffffff" />
         <View style={styles.pricePill}>
           <Text style={styles.pricePillText}>{priceLabel(course)}</Text>
         </View>
@@ -438,33 +476,41 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
 
   const renderCardFooter = (course: CourseItem) => {
     const busy = purchasingId === getId(course);
-    if (course.isEnrolled) {
-      return (
-        <View style={styles.progressContainer}>
-          <View style={styles.progressBarBg}>
-            <View style={[styles.progressBarFill, { width: `${course.progress || 0}%` }]} />
-          </View>
-          <Text style={styles.progressText}>{course.progress || 0}%</Text>
-        </View>
-      );
-    }
     return (
-      <Pressable
-        onPress={() => handlePurchase(course)}
-        style={[styles.buyBtn, busy && { opacity: 0.7 }]}
-        disabled={busy}
-      >
-        {busy ? (
-          <ActivityIndicator size="small" color="#ffffff" />
-        ) : (
-          <>
-            <Lock size={13} color="#ffffff" />
-            <Text style={styles.buyBtnText}>
-              {isFreeCourse(course) ? 'Unlock for Free' : `Buy Course · ${priceLabel(course)}`}
-            </Text>
-          </>
+      <View style={styles.cardFooter}>
+        {course.isEnrolled && (
+          <View style={styles.progressContainer}>
+            <View style={styles.progressBarBg}>
+              <View style={[styles.progressBarFill, { width: `${course.progress || 0}%` }]} />
+            </View>
+            <Text style={styles.progressText}>{course.progress || 0}%</Text>
+          </View>
         )}
-      </Pressable>
+        <Pressable
+          onPress={() => handlePurchase(course)}
+          style={[styles.buyBtn, busy && { opacity: 0.7 }]}
+          disabled={busy}
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color="#ffffff" />
+          ) : (
+            <>
+              {course.isEnrolled ? (
+                <Play size={12} color="#ffffff" fill="#ffffff" />
+              ) : (
+                <Lock size={11} color="#ffffff" />
+              )}
+              <Text style={styles.buyBtnText}>
+                {course.isEnrolled
+                  ? 'Continue'
+                  : isFreeCourse(course)
+                    ? 'Start Free'
+                    : `Start Course · ${priceLabel(course)}`}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      </View>
     );
   };
 
@@ -476,16 +522,21 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Purple Header */}
-        <View style={styles.header}>
-          <ChefHat size={150} color="#B995D7" strokeWidth={1.1} style={styles.headerWatermark} />
-          <View style={styles.titleRow}>
-            <View>
-              <Text style={styles.headerTitle}>Masterclasses</Text>
-              <Text style={styles.headerSubtitle}>Learn from expert home bakers</Text>
+        <BakeryHeader
+          eyebrow="Bake like a pro"
+          title="Courses"
+          subtitle="Learn from expert home bakers"
+          style={styles.courseBanner}
+          left={<ChefHat size={28} color="#ffffff" strokeWidth={1.7} />}
+          right={
+            <View style={styles.courseBannerArt}>
+              <CourseWhisk />
+              <View style={[headerIconStyle, styles.courseHeaderIcon]}>
+                <GraduationCap size={20} color="#ffffff" />
+              </View>
             </View>
-          </View>
-
+          }
+        >
           {/* Search Bar */}
           <View style={styles.searchBar}>
             <Search size={20} color="#7046A5" />
@@ -504,7 +555,7 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
               </Pressable>
             )}
           </View>
-        </View>
+        </BakeryHeader>
 
         {/* Content Body */}
         <View style={styles.contentBody}>
@@ -529,6 +580,11 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
                     },
                   ]}
                 >
+                  {getCategoryIcon(cat) ? (
+                    <Text style={[styles.categoryEmoji, isActive && styles.categoryEmojiActive]}>
+                      {getCategoryIcon(cat)}
+                    </Text>
+                  ) : null}
                   <Text style={[styles.categoryText, { color: isActive ? '#ffffff' : '#292536' }]}>
                     {cat}
                   </Text>
@@ -541,7 +597,7 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
             <ActivityIndicator size="large" color="#7046A5" style={{ marginVertical: 40 }} />
           ) : courses.length === 0 ? (
             <View style={styles.emptyState}>
-              <BookOpen size={40} color="#CBB8DD" />
+              <BookOpen size={40} color="#B995D7" />
               <Text style={styles.emptyTitle}>No courses found</Text>
               <Text style={styles.emptySubtitle}>
                 {debouncedSearch
@@ -561,26 +617,24 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
               {featuredCourse && (
                 <>
                   <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.sectionTitle}>Featured Course</Text>
-                    <Pressable style={styles.playLinkRow} onPress={() => openCourse(featuredCourse)}>
-                      {featuredCourse.isEnrolled ? (
-                        <Play size={12} color="#7046A5" fill="#7046A5" style={styles.playIcon} />
-                      ) : (
-                        <Lock size={12} color="#7046A5" style={styles.playIcon} />
-                      )}
-                      <Text
-                        style={[
-                          styles.playLinkText,
-                          !featuredCourse.isEnrolled && { color: '#7046A5' },
-                        ]}
-                      >
-                        {featuredCourse.isEnrolled ? 'Continue' : 'View Details'}
-                      </Text>
+                    <Text style={styles.sectionTitle}>Featured Courses</Text>
+                    <Pressable
+                      style={styles.playLinkRow}
+                      onPress={() => {
+                        setActiveCategory('All');
+                        setSearchQuery('');
+                      }}
+                    >
+                      <Text style={styles.playLinkText}>View All</Text>
+                      <Play size={12} color="#7046A5" fill="#7046A5" style={styles.playIcon} />
                     </Pressable>
                   </View>
 
-                  <Pressable style={styles.featuredCard} onPress={() => openCourse(featuredCourse)}>
-                    <View style={styles.featuredImageContainer}>
+                  <View style={styles.featuredCard}>
+                    <Pressable
+                      style={styles.featuredImageContainer}
+                      onPress={() => openCourse(featuredCourse)}
+                    >
                       <Image
                         source={featuredCourse.image || featuredCourse.thumbnail || FALLBACK_IMAGE}
                         style={styles.featuredImage}
@@ -588,89 +642,131 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
                       />
                       {renderLockOverlay(featuredCourse)}
                       <View style={styles.ratingBadge}>
-                        <Star size={12} color="#f97316" fill="#f97316" />
+                        <Star size={12} color="#F1AB38" fill="#F1AB38" />
                         <Text style={styles.ratingText}>{featuredCourse.rating || 4.9}</Text>
                       </View>
-                    </View>
+                    </Pressable>
 
-                    <View style={styles.cardDetails}>
-                      <View style={styles.badgesRow}>
-                        <View style={styles.tagPill}>
-                          <Text style={styles.tagPillText}>
-                            {featuredCourse.category || featuredCourse.tag || 'Masterclass'}
-                          </Text>
+                    <View style={styles.featuredDetails}>
+                      <View style={styles.featuredTopRow}>
+                        <Text style={styles.featuredLevel} numberOfLines={1}>
+                          {featuredCourse.difficulty || featuredCourse.level || featuredCourse.category || 'All levels'}
+                        </Text>
+                        <BookOpen size={15} color="#9E55E8" />
+                      </View>
+                      <Pressable onPress={() => openCourse(featuredCourse)}>
+                        <Text style={styles.featuredTitle} numberOfLines={2}>
+                          {featuredCourse.title}
+                        </Text>
+                        <Text style={styles.courseAuthor} numberOfLines={1}>
+                          {featuredCourse.category || featuredCourse.tag || 'Baking'}
+                        </Text>
+                      </Pressable>
+
+                      <View style={styles.courseStats}>
+                        <View style={styles.timeRow}>
+                          <Star size={13} color="#F1AB38" fill="#F1AB38" />
+                          <Text style={styles.timeText}>{featuredCourse.rating || 4.9}</Text>
                         </View>
                         <View style={styles.timeRow}>
                           <Clock size={12} color="#756390" style={styles.clockIcon} />
                           <Text style={styles.timeText}>{featuredCourse.duration || '2 hrs'}</Text>
                         </View>
-                        <View style={styles.timeRow}>
-                          <BookOpen size={12} color="#756390" />
-                          <Text style={styles.timeText}>{featuredCourse.lessons?.length || 0} lessons</Text>
+                        {!!featuredCourse.lessons?.length && (
+                          <View style={styles.timeRow}>
+                            <BookOpen size={12} color="#756390" />
+                            <Text style={styles.timeText}>{featuredCourse.lessons.length} lessons</Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <View style={styles.featuredInstructor}>
+                        <Image
+                          source={featuredCourse.authorAvatar || FALLBACK_AVATAR}
+                          style={styles.featuredAvatar}
+                          contentFit="cover"
+                        />
+                        <View style={styles.featuredInstructorText}>
+                          <Text style={styles.featuredInstructorName} numberOfLines={1}>
+                            {featuredCourse.courseAuthor || featuredCourse.instructor || 'Expert Baker'}
+                          </Text>
+                          <Text style={styles.featuredInstructorRole} numberOfLines={1}>
+                            {featuredCourse.bakerTitle || 'Baking Instructor'}
+                          </Text>
                         </View>
                       </View>
 
-                      <Text style={styles.courseTitle}>{featuredCourse.title}</Text>
-                      <Text style={styles.courseAuthor}>
-                        {featuredCourse.courseAuthor || featuredCourse.instructor || 'Chef Master'}
-                      </Text>
                       {renderCardFooter(featuredCourse)}
                     </View>
-                  </Pressable>
+                  </View>
                 </>
               )}
 
               {/* Other Courses */}
               {popularCourses.length > 0 && (
                 <View style={[styles.sectionHeaderRow, { marginTop: 8 }]}>
-                  <Text style={styles.sectionTitle}>
-                    {debouncedSearch ? 'More Results' : 'Popular Courses'}
-                  </Text>
+                  <Text style={styles.sectionTitle}>{debouncedSearch ? 'More Results' : 'Popular Courses'}</Text>
+                  <Text style={styles.viewAllText}>{popularCourses.length} courses</Text>
                 </View>
               )}
 
-              {popularCourses.map((course, idx) => (
-                <Pressable
-                  key={getId(course) || idx}
-                  style={styles.popularCard}
-                  onPress={() => openCourse(course)}
-                >
-                  <View style={styles.popularImageContainer}>
-                    <Image
-                      source={course.image || course.thumbnail || FALLBACK_IMAGE}
-                      style={styles.featuredImage}
-                      contentFit="cover"
-                    />
-                    {renderLockOverlay(course)}
-                    <View style={styles.ratingBadge}>
-                      <Star size={12} color="#f97316" fill="#f97316" />
-                      <Text style={styles.ratingText}>{course.rating || 4.8}</Text>
+              <View style={styles.popularGrid}>
+                {popularCourses.map((course, idx) => (
+                  <Pressable
+                    key={getId(course) || idx}
+                    style={styles.popularCard}
+                    onPress={() => openCourse(course)}
+                  >
+                    <View style={styles.popularImageContainer}>
+                      <Image
+                        source={course.image || course.thumbnail || FALLBACK_IMAGE}
+                        style={styles.featuredImage}
+                        contentFit="cover"
+                      />
+                      {renderLockOverlay(course)}
+                      <View style={styles.ratingBadge}>
+                        <Star size={12} color="#F1AB38" fill="#F1AB38" />
+                        <Text style={styles.ratingText}>{course.rating || 4.8}</Text>
+                      </View>
                     </View>
-                  </View>
-                  <View style={styles.cardDetails}>
-                    <View style={styles.badgesRow}>
-                      <View style={[styles.tagPill, { backgroundColor: '#EEE8F5' }]}>
-                        <Text style={styles.tagPillText}>
-                          {course.category || course.tag || 'Baking'}
+                    <View style={styles.popularCardDetails}>
+                      <View style={styles.popularLevel}>
+                        <Text style={styles.popularLevelText} numberOfLines={1}>
+                          {course.difficulty || course.level || course.category || 'Baking'}
                         </Text>
                       </View>
-                      <View style={styles.timeRow}>
-                        <Clock size={12} color="#756390" style={styles.clockIcon} />
-                        <Text style={styles.timeText}>{course.duration || '2 hrs'}</Text>
+                      <Text style={styles.popularCourseTitle} numberOfLines={2}>{course.title}</Text>
+                      <View style={styles.courseStats}>
+                        <View style={styles.timeRow}>
+                          <Star size={12} color="#F1AB38" fill="#F1AB38" />
+                          <Text style={styles.timeText}>{course.rating || 4.8}</Text>
+                        </View>
+                        <View style={styles.timeRow}>
+                          <Clock size={12} color="#756390" />
+                          <Text style={styles.timeText}>{course.duration || '2 hrs'}</Text>
+                        </View>
+                        {!!course.lessons?.length && (
+                          <View style={styles.timeRow}>
+                            <BookOpen size={11} color="#756390" />
+                            <Text style={styles.timeText}>{course.lessons.length}</Text>
+                          </View>
+                        )}
                       </View>
-                      <View style={styles.timeRow}>
-                        <BookOpen size={12} color="#756390" />
-                        <Text style={styles.timeText}>{course.lessons?.length || 0} lessons</Text>
+                      <View style={styles.popularInstructor}>
+                        <Image
+                          source={course.authorAvatar || FALLBACK_AVATAR}
+                          style={styles.popularAvatar}
+                          contentFit="cover"
+                        />
+                        <Text style={styles.popularInstructorName} numberOfLines={1}>
+                          {course.courseAuthor || course.instructor || 'Pastry Chef'}
+                        </Text>
                       </View>
+                      {renderCardFooter(course)}
                     </View>
-                    <Text style={styles.courseTitle}>{course.title}</Text>
-                    <Text style={styles.courseAuthor}>
-                      {course.courseAuthor || course.instructor || 'Pastry Chef'}
-                    </Text>
-                    {renderCardFooter(course)}
-                  </View>
-                </Pressable>
-              ))}
+                  </Pressable>
+                ))}
+              </View>
             </>
           )}
         </View>
@@ -732,7 +828,7 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
 
                     <View style={styles.statsRow}>
                       <View style={styles.statItem}>
-                        <Star size={14} color="#f97316" fill="#f97316" />
+                        <Star size={14} color="#F1AB38" fill="#F1AB38" />
                         <Text style={styles.statText}>{selectedCourse.rating || 4.9}</Text>
                       </View>
                       <View style={styles.statItem}>
@@ -848,7 +944,7 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
                               {locked ? (
                                 <Lock size={14} color="#81778E" />
                               ) : done ? (
-                                <CheckCircle size={16} color="#28a745" />
+                                <CheckCircle size={16} color="#2E9E5B" />
                               ) : (
                                 <PlayCircle size={16} color={isCurrentActive ? '#ffffff' : '#7046A5'} />
                               )}
@@ -995,7 +1091,7 @@ export default function CoursesScreen({ refreshKey = 0, openCourseId = null, onC
                   style={styles.doneVideoBtn}
                   onPress={() => setActiveVideoModal(false)}
                 >
-                  <CheckCircle size={14} color="#28a745" />
+                  <CheckCircle size={14} color="#2E9E5B" />
                   <Text style={styles.doneVideoBtnText}>Close Player</Text>
                 </Pressable>
               </View>
@@ -1016,6 +1112,26 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     width: '100%',
     paddingBottom: 120,
+  },
+  courseBanner: {
+    paddingTop: 8,
+    paddingBottom: 24,
+  },
+  courseBannerArt: {
+    width: 82,
+    height: 62,
+    position: 'relative',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  courseWhisk: {
+    position: 'absolute',
+    right: 12,
+    top: -17,
+    transform: [{ rotate: '10deg' }],
+  },
+  courseHeaderIcon: {
+    zIndex: 1,
   },
   header: {
     backgroundColor: '#7046A5',
@@ -1058,13 +1174,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    marginHorizontal: 20,
-    borderRadius: 24,
-    paddingHorizontal: 14,
-    height: 44,
+    borderRadius: 28,
+    paddingHorizontal: 16,
+    height: 46,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#EEE8F5',
+    borderColor: '#E8E2ED',
+    shadowColor: '#241a32',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 5,
+    elevation: 2,
   },
   searchInput: {
     flex: 1,
@@ -1083,7 +1203,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   contentBody: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
+    paddingTop: 6,
   },
   categoriesContainer: {
     gap: 8,
@@ -1092,6 +1213,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   categoryPill: {
+    flexDirection: 'row',
+    gap: 5,
     paddingHorizontal: 18,
     paddingVertical: 8,
     borderRadius: 22,
@@ -1103,6 +1226,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     fontFamily: 'serif',
+  },
+  categoryEmoji: {
+    fontSize: 13,
+  },
+  categoryEmojiActive: {
+    opacity: 0.95,
   },
   resultsText: {
     fontSize: 12,
@@ -1136,7 +1265,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: 'serif',
   },
+  viewAllText: {
+    color: '#7046A5',
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: 'serif',
+  },
   featuredCard: {
+    flexDirection: 'row',
     backgroundColor: '#ffffff',
     borderRadius: 18,
     borderWidth: 1,
@@ -1148,12 +1284,74 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 3,
+    height: 220,
   },
   featuredImageContainer: {
-    width: '100%',
-    height: 160,
+    width: '42%',
+    height: 220,
     position: 'relative',
     backgroundColor: '#EEE8F5',
+  },
+  featuredDetails: {
+    flex: 1,
+    justifyContent: 'space-between',
+    padding: 12,
+    gap: 8,
+  },
+  featuredTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 5,
+  },
+  featuredLevel: {
+    flexShrink: 1,
+    color: '#7046A5',
+    fontSize: 10,
+    fontWeight: '700',
+    backgroundColor: '#F1E9FB',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  featuredTitle: {
+    color: '#3A275C',
+    fontSize: 16,
+    lineHeight: 19,
+    fontWeight: '800',
+    fontFamily: 'serif',
+    marginTop: 3,
+  },
+  courseStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  featuredInstructor: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  featuredAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+  },
+  featuredInstructorText: {
+    flex: 1,
+  },
+  featuredInstructorName: {
+    color: '#3A275C',
+    fontSize: 11,
+    fontWeight: '700',
+    fontFamily: 'serif',
+  },
+  featuredInstructorRole: {
+    color: '#817B8D',
+    fontSize: 9,
+    marginTop: 1,
   },
   featuredImage: {
     width: '100%',
@@ -1177,32 +1375,27 @@ const styles = StyleSheet.create({
     color: '#292536',
     fontFamily: 'serif',
   },
-  lockScrim: {
-    ...StyleSheet.absoluteFill,
+  lockedBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  lockCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(41,37,54,0.32)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pricePill: {
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    gap: 5,
+    backgroundColor: '#7046A5',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     borderRadius: 12,
   },
+  pricePill: {
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+  },
   pricePillText: {
-    color: '#7046A5',
-    fontSize: 14,
-    fontWeight: '800',
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '700',
     fontFamily: 'serif',
   },
   ownedBadge: {
@@ -1222,16 +1415,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     fontFamily: 'DM Sans',
-  },
-  cardDetails: {
-    padding: 14,
-  },
-  badgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    marginBottom: 7,
-    flexWrap: 'wrap',
   },
   tagPill: {
     backgroundColor: '#EEE8F5',
@@ -1259,18 +1442,14 @@ const styles = StyleSheet.create({
     color: '#756390',
     fontFamily: 'serif',
   },
-  courseTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#292536',
-    fontFamily: 'serif',
-    marginBottom: 3,
-  },
   courseAuthor: {
-    fontSize: 14,
+    fontSize: 11,
     color: '#756390',
     fontFamily: 'serif',
-    marginBottom: 10,
+    marginTop: 3,
+  },
+  cardFooter: {
+    gap: 7,
   },
   progressContainer: {
     flexDirection: 'row',
@@ -1303,16 +1482,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: '#7046A5',
-    height: 36,
-    borderRadius: 18,
+    minHeight: 34,
+    borderRadius: 17,
+    paddingHorizontal: 8,
+    width: '100%',
   },
   buyBtnText: {
     color: '#ffffff',
-    fontSize: 15,
+    fontSize: 11,
     fontWeight: '700',
     fontFamily: 'serif',
   },
+  popularGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
   popularCard: {
+    width: '48%',
     backgroundColor: '#ffffff',
     borderRadius: 18,
     borderWidth: 1,
@@ -1322,9 +1509,50 @@ const styles = StyleSheet.create({
   },
   popularImageContainer: {
     width: '100%',
-    height: 130,
+    height: 100,
     position: 'relative',
     backgroundColor: '#EEE8F5',
+  },
+  popularCardDetails: {
+    padding: 10,
+    gap: 7,
+  },
+  popularLevel: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    backgroundColor: '#F1E9FB',
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  popularLevelText: {
+    color: '#7046A5',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  popularCourseTitle: {
+    color: '#3A275C',
+    fontSize: 14,
+    lineHeight: 17,
+    fontWeight: '800',
+    fontFamily: 'serif',
+    minHeight: 34,
+  },
+  popularInstructor: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  popularAvatar: {
+    width: 23,
+    height: 23,
+    borderRadius: 12,
+  },
+  popularInstructorName: {
+    flex: 1,
+    color: '#756390',
+    fontSize: 10,
+    fontFamily: 'serif',
   },
   emptyState: {
     alignItems: 'center',
@@ -1415,7 +1643,7 @@ const styles = StyleSheet.create({
   },
   authorName: {
     fontSize: 13,
-    color: '#4a4958',
+    color: '#514B5D',
     fontWeight: '600',
     fontFamily: 'DM Sans',
   },
@@ -1718,7 +1946,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   doneVideoBtnText: {
-    color: '#28a745',
+    color: '#2E9E5B',
     fontSize: 13,
     fontWeight: '700',
     fontFamily: 'DM Sans',

@@ -2,40 +2,48 @@ import { useAppStore } from '@/store/useAppStore';
 import { formatCurrency } from '@/constants/currency';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Bookmark,
   Camera,
   CheckCircle,
+  ChefHat,
   ChevronRight,
   CreditCard,
-  HelpCircle,
+  Headphones,
+  Heart,
   LogOut,
+  Mail,
   MapPin,
   MessageSquare,
   Phone,
   Plus,
   Pencil,
-  Settings,
+  RefreshCw,
   Shield,
   ShoppingBag,
-  Sparkles,
   Trash2,
   Truck,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { BakeCraftLogo } from '@/components/BakeCraftLogo';
-import { useStripe } from '@/hooks/useAppStripe';
+import Svg, { Path } from 'react-native-svg';
+import { BakeryHeader, headerIconStyle } from '@/components/BakeryHeader';
+import ProfileCardField from '@/components/ProfileCardField';
+import type {
+  PaymentBillingDetails,
+  ProfileCardFieldHandle,
+} from '@/components/ProfileCardField.types';
 import {
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -44,6 +52,9 @@ import {
   View,
 } from 'react-native';
 import { apiClient } from '../services/apiClient';
+
+const profileCupcakeImg = require('../../assets/images/profile-cupcake.png');
+const profileGiftImg = require('../../assets/images/profile-gift.png');
 
 interface ProfileScreenProps {
   onLogout: () => void;
@@ -111,9 +122,47 @@ const getStripeCountryCode = (country?: string) => {
   return countryCodes[normalized.toLowerCase()];
 };
 
+const ORDER_PROGRESS_STEPS = [
+  'Order placed',
+  'Confirmed',
+  'Preparing',
+  'Ready / dispatched',
+  'Delivered',
+];
+
+const getOrderItemStatus = (order: any, item: any) => {
+  const itemStatus = String(item.ownerStatus || '').toLowerCase();
+  const orderStatus = String(order.status || order.orderStatus || '').toLowerCase();
+  const status = itemStatus && itemStatus !== 'pending'
+    ? itemStatus
+    : orderStatus && orderStatus !== 'pending'
+      ? orderStatus
+      : itemStatus || orderStatus || 'pending';
+
+  if (status === 'processing') return 'preparing';
+  if (status === 'completed') return 'delivered';
+  if (status === 'in_transit') return 'out_for_delivery';
+  return status;
+};
+
+const getOrderStatusStep = (status: string) => {
+  if (status === 'confirmed') return 1;
+  if (status === 'preparing') return 2;
+  if (status === 'ready_for_pickup' || status === 'out_for_delivery') return 3;
+  if (status === 'delivered') return 4;
+  return 0;
+};
+
+const formatOrderDate = (value?: string | Date | null) => {
+  if (!value) return 'Not available';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Not available' : date.toLocaleString();
+};
+
 export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
+  const router = useRouter();
   const { user, setUser } = useAppStore();
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
+  const paymentCardFormRef = useRef<ProfileCardFieldHandle>(null);
   const [activeSubScreen, setActiveSubScreen] = useState<string | null>(null);
 
   // States for preference toggles
@@ -122,6 +171,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
   const [notifications, setNotifications] = useState({ push: true, email: false, biometric: true });
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [orderUpdatesError, setOrderUpdatesError] = useState('');
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [loadingAvatar, setLoadingAvatar] = useState(false);
   const [loadingPaymentMethods, setLoadingPaymentMethods] = useState(false);
@@ -129,7 +179,14 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
   const [paymentDetailsModalVisible, setPaymentDetailsModalVisible] = useState(false);
   const [profilePhone, setProfilePhone] = useState('');
   const [cnicLast4, setCnicLast4] = useState<string | null>(null);
-  const [paymentDetailsDraft, setPaymentDetailsDraft] = useState({ phone: '', cnic: '' });
+  const [cardDetailsComplete, setCardDetailsComplete] = useState(false);
+  const [cardPostalCode, setCardPostalCode] = useState('');
+  const [paymentDetailsDraft, setPaymentDetailsDraft] = useState({
+    firstName: '',
+    lastName: '',
+    phone: '',
+    cnic: '',
+  });
   const [savingAddress, setSavingAddress] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [addressModalVisible, setAddressModalVisible] = useState(false);
@@ -148,6 +205,12 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
     newPassword: '',
     confirmPassword: '',
   });
+  const [deleteAccountModalVisible, setDeleteAccountModalVisible] = useState(false);
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [editProfileModalVisible, setEditProfileModalVisible] = useState(false);
+  const [profileDraft, setProfileDraft] = useState({ name: '', phone: '' });
+  const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -225,15 +288,47 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
   const [wishlist, setWishlist] = useState<any[]>([]);
   const [loadingWishlist, setLoadingWishlist] = useState(false);
 
+  const fetchMyOrders = useCallback(async () => {
+    try {
+      setLoadingOrders(true);
+      setOrderUpdatesError('');
+      const res = await apiClient.get('/orders/my-history');
+      if (res.data?.data?.items) {
+        setOrders(res.data.data.items);
+      } else if (res.data?.data?.orders) {
+        setOrders(res.data.data.orders);
+      } else if (Array.isArray(res.data?.data)) {
+        setOrders(res.data.data);
+      } else if (Array.isArray(res.data)) {
+        setOrders(res.data);
+      } else {
+        setOrders([]);
+      }
+    } catch (err: any) {
+      setOrderUpdatesError(err?.response?.data?.message || 'Could not load your order updates.');
+      console.warn('Could not fetch remote order history:', err);
+    } finally {
+      setLoadingOrders(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (activeSubScreen === 'My Orders') {
-      fetchMyOrders();
+    if (activeSubScreen === 'My Orders' || activeSubScreen === 'Order Updates') {
+      void fetchMyOrders();
     } else if (activeSubScreen === 'Saved Items') {
       fetchWishlist();
     } else if (activeSubScreen === 'Payment Methods') {
       fetchPaymentMethods();
     }
-  }, [activeSubScreen]);
+  }, [activeSubScreen, fetchMyOrders]);
+
+  useEffect(() => {
+    if (activeSubScreen !== 'Order Updates') return undefined;
+    const intervalId = setInterval(() => {
+      void fetchMyOrders();
+    }, 30_000);
+    return () => clearInterval(intervalId);
+  }, [activeSubScreen, fetchMyOrders]);
 
   async function fetchWishlist() {
     try {
@@ -264,27 +359,21 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
     }
   };
 
-  async function fetchMyOrders() {
-    try {
-      setLoadingOrders(true);
-      const res = await apiClient.get('/orders/my-history');
-      if (res.data?.data?.items) {
-        setOrders(res.data.data.items);
-      } else if (res.data?.data?.orders) {
-        setOrders(res.data.data.orders);
-      } else if (Array.isArray(res.data?.data)) {
-        setOrders(res.data.data);
-      } else if (Array.isArray(res.data)) {
-        setOrders(res.data);
-      } else {
-        setOrders([]);
-      }
-    } catch (err) {
-      console.warn('Could not fetch remote order history, using fallback UI:', err);
-    } finally {
-      setLoadingOrders(false);
+  const contactBaker = async (item: any) => {
+    const baker = item.shopOwner || item.product?.shopOwner;
+    const phone = baker?.phone ? String(baker.phone).replace(/[^\d+]/g, '') : '';
+    const url = phone ? `tel:${phone}` : baker?.email ? `mailto:${baker.email}` : '';
+    if (!url) {
+      Alert.alert('Baker contact unavailable', 'Contact details have not been added for this baker yet.');
+      return;
     }
-  }
+
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Could not open contact', 'Please try contacting the baker from your device later.');
+    }
+  };
 
   const getRequestErrorMessage = (error: any, fallback: string) =>
     error?.response?.data?.message || error?.message || fallback;
@@ -311,7 +400,15 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
   }
 
   const openPaymentDetailsForm = () => {
-    setPaymentDetailsDraft({ phone: profilePhone, cnic: '' });
+    const nameParts = userName.split(/\s+/).filter(Boolean);
+    setPaymentDetailsDraft({
+      firstName: nameParts[0] || '',
+      lastName: nameParts.slice(1).join(' '),
+      phone: profilePhone,
+      cnic: '',
+    });
+    setCardDetailsComplete(false);
+    setCardPostalCode('');
     setPaymentDetailsModalVisible(true);
   };
 
@@ -326,6 +423,10 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
       Alert.alert('Check the CNIC number', 'Enter a 13-digit CNIC number, with or without dashes.');
       return;
     }
+    if (!cardDetailsComplete) {
+      Alert.alert('Complete the card details', 'Enter a valid card number, expiry date, and CVC.');
+      return;
+    }
 
     try {
       setSavingPaymentDetails(true);
@@ -337,50 +438,43 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
       const savedPhone = savedDetails?.phone || phone;
       setProfilePhone(savedPhone);
       setCnicLast4(savedDetails?.cnicLast4 || null);
-      setPaymentDetailsModalVisible(false);
 
       const res = await apiClient.post('/payments/setup-intent');
       const clientSecret = res.data?.data?.clientSecret;
-      const customerId = res.data?.data?.customerId;
-      const customerEphemeralKeySecret = res.data?.data?.customerEphemeralKeySecret;
-      if (!clientSecret || !customerId || !customerEphemeralKeySecret) {
+      if (!clientSecret) {
         throw new Error('Stripe did not return a payment setup token.');
       }
 
       const primaryAddress = addresses.find((address) => address.isPrimary) || addresses[0];
-      const { error: initError } = await initPaymentSheet({
-        merchantDisplayName: 'BakeCraft',
-        setupIntentClientSecret: clientSecret,
-        customerId,
-        customerEphemeralKeySecret,
-        defaultBillingDetails: {
-          name: userName,
-          email: userEmail,
-          phone: savedPhone,
-          address: {
-            country: getStripeCountryCode(primaryAddress?.country),
-            postalCode: primaryAddress?.zipCode || undefined,
-          },
+      const cardholderName = [
+        paymentDetailsDraft.firstName.trim(),
+        paymentDetailsDraft.lastName.trim(),
+      ].filter(Boolean).join(' ') || userName;
+      const billingDetails: PaymentBillingDetails = {
+        name: cardholderName,
+        email: user?.email || undefined,
+        phone: savedPhone,
+        address: {
+          line1: primaryAddress?.street || undefined,
+          city: primaryAddress?.city || undefined,
+          postalCode: cardPostalCode || primaryAddress?.zipCode || undefined,
+          country: getStripeCountryCode(primaryAddress?.country),
         },
-        billingDetailsCollectionConfiguration: {
-          name: 'always',
-          email: 'always',
-          phone: 'always',
-          address: 'full',
-          attachDefaultsToPaymentMethod: true,
-        },
-      });
-      if (initError) {
-        throw new Error(initError.message);
+      };
+      const result = await paymentCardFormRef.current?.confirmSetupIntent(
+        clientSecret,
+        billingDetails,
+      );
+      if (!result) {
+        throw new Error('Card entry is not ready yet. Please try again.');
       }
-
-      const { error: paymentError } = await presentPaymentSheet();
-      if (paymentError) {
-        if (paymentError.code !== 'Canceled') {
-          throw new Error(paymentError.message);
-        }
-        return;
+      if (result.error) {
+        throw new Error(result.error);
       }
+      if (!result.succeeded) {
+        throw new Error('Stripe could not confirm and save this payment method.');
+      }
+      setPaymentDetailsModalVisible(false);
       await fetchPaymentMethods();
     } catch (error) {
       showActionError(error, 'Could not add your payment method.');
@@ -569,6 +663,68 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
     }
   };
 
+  const deleteAccount = async () => {
+    if (!deleteAccountPassword) {
+      Alert.alert('Enter your password', 'Enter your current password to permanently delete your account.');
+      return;
+    }
+
+    try {
+      setDeletingAccount(true);
+      await apiClient.delete('/users/profile', {
+        data: { password: deleteAccountPassword },
+      });
+      setDeleteAccountModalVisible(false);
+      setDeleteAccountPassword('');
+      onLogout();
+      Alert.alert('Account deleted', 'Your account has been permanently deleted.');
+    } catch (error) {
+      showActionError(error, 'Could not delete your account.');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
+  const openEditProfileModal = () => {
+    setProfileDraft({
+      name: user?.name || userName,
+      phone: profilePhone || '',
+    });
+    setEditProfileModalVisible(true);
+  };
+
+  const saveProfileDetails = async () => {
+    const trimmedName = profileDraft.name.trim();
+    const trimmedPhone = profileDraft.phone.trim();
+    if (trimmedName.length < 2) {
+      Alert.alert('Enter your name', 'Your name must be at least 2 characters long.');
+      return;
+    }
+
+    try {
+      setSavingProfile(true);
+      const updatedProfile = await updateProfile({
+        name: trimmedName,
+        phone: trimmedPhone,
+      });
+      setProfilePhone(updatedProfile?.phone ?? trimmedPhone);
+      if (user) {
+        setUser({
+          ...user,
+          name: updatedProfile?.name || trimmedName,
+          email: updatedProfile?.email || user.email,
+          avatarUrl: updatedProfile?.avatarUrl ?? user.avatarUrl,
+        });
+      }
+      setEditProfileModalVisible(false);
+      Alert.alert('Profile updated', 'Your profile details have been saved.');
+    } catch (error) {
+      showActionError(error, 'Could not update your profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   const userName = user?.name || 'Muhammad Adil';
   const userEmail = user?.email || 'Welcome to BakeCraft';
   const userAvatar = user?.avatarUrl?.startsWith('/')
@@ -584,60 +740,154 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
 
   const menuItems = [
     {
-      icon: <ShoppingBag size={18} color="#5c51f3" />,
+      icon: <Truck size={19} color="#6E3FA3" />,
+      label: 'Order Updates',
+      subtitle: 'Track progress, delivery estimates, and contact your baker',
+    },
+    {
+      icon: <ShoppingBag size={19} color="#6E3FA3" />,
       label: 'My Orders',
       subtitle: 'Track and manage your pastry orders',
     },
     {
-      icon: <Bookmark size={18} color="#5c51f3" fill="#5c51f3" />,
+      icon: <Bookmark size={19} color="#6E3FA3" fill="#6E3FA3" />,
       label: 'Saved Items',
       subtitle: 'View your bookmarked pastries and cakes',
     },
     {
-      icon: <Sparkles size={18} color="#5c51f3" />,
-      label: 'Baking Preferences',
-      subtitle: 'Flavors, allergies, dietary constraints',
-    },
-    {
-      icon: <CreditCard size={18} color="#5c51f3" />,
+      icon: <CreditCard size={19} color="#6E3FA3" />,
       label: 'Payment Methods',
       subtitle: 'Visa, MasterCard, Apple Pay',
     },
     {
-      icon: <MapPin size={18} color="#5c51f3" />,
+      icon: <MapPin size={19} color="#6E3FA3" />,
       label: 'Saved Addresses',
       subtitle: 'Home, office and event delivery sites',
     },
     {
-      icon: <Settings size={18} color="#5c51f3" />,
+      icon: <Shield size={19} color="#6E3FA3" />,
       label: 'Settings & Security',
       subtitle: 'Password, notifications, and privacy controls',
     },
     {
-      icon: <HelpCircle size={18} color="#5c51f3" />,
+      icon: <Headphones size={19} color="#6E3FA3" />,
       label: 'Help Center & Support',
       subtitle: 'FAQs, contact chat, baker policies',
     },
   ];
 
-  const toggleDietary = (item: string) => {
-    let newDietary;
-    if (dietary.includes(item)) {
-      newDietary = dietary.filter((d) => d !== item);
-    } else {
-      newDietary = [...dietary, item];
-    }
-    setDietary(newDietary);
-    updatePreferences({ dietary: newDietary });
-  };
-
   const renderSubScreenContent = () => {
     switch (activeSubScreen) {
+      case 'Order Updates':
+        return (
+          <View style={styles.subContent}>
+            <View style={styles.orderUpdatesToolbar}>
+              <Text style={styles.orderUpdatesIntro}>Refresh to check the latest updates from your bakers.</Text>
+              <Pressable
+                onPress={fetchMyOrders}
+                disabled={loadingOrders}
+                style={styles.orderUpdatesRefresh}
+                accessibilityLabel="Refresh order updates"
+              >
+                {loadingOrders ? (
+                  <ActivityIndicator size="small" color="#7046A5" />
+                ) : (
+                  <RefreshCw size={15} color="#7046A5" />
+                )}
+              </Pressable>
+            </View>
+
+            {orderUpdatesError ? (
+              <View style={styles.orderUpdatesError}>
+                <Text style={styles.orderUpdatesErrorText}>{orderUpdatesError}</Text>
+                <Pressable onPress={fetchMyOrders} disabled={loadingOrders}>
+                  <Text style={styles.orderUpdatesRetry}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {loadingOrders && orders.length === 0 ? (
+              <ActivityIndicator size="large" color="#7046A5" style={{ marginVertical: 28 }} />
+            ) : orders.length === 0 ? (
+              <View style={styles.orderUpdatesEmpty}>
+                <Truck size={32} color="#817B8D" />
+                <Text style={styles.orderUpdatesEmptyTitle}>No order updates yet</Text>
+                <Text style={styles.orderUpdatesEmptyText}>Your order progress will appear here after you place an order.</Text>
+              </View>
+            ) : (
+              orders.map((order, orderIndex) => (
+                <View key={order._id || order.id || orderIndex} style={styles.orderUpdateCard}>
+                  <View style={styles.orderHeader}>
+                    <Text style={styles.orderId}>
+                      Order #{String(order._id || order.id || '').slice(-6) || '—'}
+                    </Text>
+                    <Text style={styles.orderUpdatesPayment}>
+                      Payment {String(order.paymentStatus || 'pending').replaceAll('_', ' ')}
+                    </Text>
+                  </View>
+                  <Text style={styles.orderUpdatesPlaced}>Placed {formatOrderDate(order.createdAt)}</Text>
+
+                  {(Array.isArray(order.items) ? order.items : []).map((item: any, itemIndex: number) => {
+                    const status = getOrderItemStatus(order, item);
+                    const currentStep = getOrderStatusStep(status);
+                    const baker = item.shopOwner || item.product?.shopOwner;
+                    const bakerName = baker?.name || item.baker || 'Your baker';
+                    const estimatedDeliveryAt = item.estimatedDeliveryAt;
+                    const isCancelled = status === 'cancelled';
+
+                    return (
+                      <View key={item._id || item.id || itemIndex} style={styles.orderUpdateItem}>
+                        <Text style={styles.orderUpdateItemName}>{item.title || item.name || 'Bakery item'}</Text>
+                        <View style={styles.orderUpdateStatus}>
+                          <Text style={styles.orderUpdateBaker}>{bakerName}</Text>
+                          <Text style={[styles.orderUpdateStatusText, isCancelled && styles.orderUpdateCancelled]}>
+                            {status.replaceAll('_', ' ')}
+                          </Text>
+                        </View>
+
+                        {isCancelled ? (
+                          <Text style={styles.orderUpdateCancelledMessage}>This item was cancelled.</Text>
+                        ) : (
+                          <View style={styles.orderProgressList}>
+                            {ORDER_PROGRESS_STEPS.map((step, stepIndex) => {
+                              const complete = stepIndex <= currentStep;
+                              return (
+                                <View key={step} style={styles.orderProgressRow}>
+                                  <View style={[styles.orderProgressDot, complete && styles.orderProgressDotComplete]} />
+                                  <Text style={[styles.orderProgressLabel, complete && styles.orderProgressLabelComplete]}>
+                                    {status === 'ready_for_pickup' && stepIndex === 3 ? 'Ready for pickup' : step}
+                                  </Text>
+                                </View>
+                              );
+                            })}
+                          </View>
+                        )}
+
+                        <View style={styles.orderUpdateEta}>
+                          <Text style={styles.orderUpdateEtaLabel}>Estimated delivery</Text>
+                          <Text style={styles.orderUpdateEtaValue}>
+                            {estimatedDeliveryAt ? formatOrderDate(estimatedDeliveryAt) : 'Waiting for your baker to share an estimate'}
+                          </Text>
+                        </View>
+
+                        <Pressable onPress={() => contactBaker(item)} style={styles.orderUpdateContact}>
+                          <Phone size={14} color="#7046A5" />
+                          <Text style={styles.orderUpdateContactText}>Contact {bakerName}</Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+              ))
+            )}
+          </View>
+        );
+
       case 'My Orders':
         if (loadingOrders) {
           return (
             <View style={[styles.subContent, { paddingVertical: 40, alignItems: 'center' }]}>
-              <ActivityIndicator size="large" color="#5c51f3" />
+              <ActivityIndicator size="large" color="#7046A5" />
             </View>
           );
         }
@@ -663,11 +913,11 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                 <Text style={[styles.orderItemName, { color: '#ffffff' }]}>
                   {activeOrder.items ? activeOrder.items.map((i: any) => i.title || i.name).join(', ') : 'Bakery Order'}
                 </Text>
-                <Text style={[styles.orderDate, { color: '#e2e0ff' }]}>
+                <Text style={[styles.orderDate, { color: '#EEE8F5' }]}>
                   Scheduled Delivery: {activeOrder.createdAt ? new Date(activeOrder.createdAt).toLocaleDateString() : 'Today'}
                 </Text>
                 <View style={[styles.orderPriceRow, { borderTopColor: 'rgba(255,255,255,0.2)' }]}>
-                  <Text style={[styles.orderPriceLabel, { color: '#e2e0ff' }]}>Total Price</Text>
+                  <Text style={[styles.orderPriceLabel, { color: '#EEE8F5' }]}>Total Price</Text>
                   <Text style={[styles.orderPriceValue, { color: '#ffffff' }]}>
                     {formatCurrency(Number(activeOrder.grandTotal || activeOrder.totalAmount || 68))}
                   </Text>
@@ -682,7 +932,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                 <View style={styles.orderHeader}>
                   <Text style={styles.orderId}>Order #{ord._id ? ord._id.slice(-4) : `118${idx}`}</Text>
                   <View style={styles.statusBadge}>
-                    <CheckCircle size={10} color="#28a745" style={{ marginRight: 4 }} />
+                    <CheckCircle size={10} color="#2E9E5B" style={{ marginRight: 4 }} />
                     <Text style={styles.statusText}>{ord.orderStatus || 'Delivered'}</Text>
                   </View>
                 </View>
@@ -706,7 +956,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                 <View style={styles.orderHeader}>
                   <Text style={styles.orderId}>Order #1182</Text>
                   <View style={styles.statusBadge}>
-                    <CheckCircle size={10} color="#28a745" style={{ marginRight: 4 }} />
+                    <CheckCircle size={10} color="#2E9E5B" style={{ marginRight: 4 }} />
                     <Text style={styles.statusText}>Delivered</Text>
                   </View>
                 </View>
@@ -725,7 +975,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
         if (loadingWishlist) {
           return (
             <View style={[styles.subContent, { paddingVertical: 40, alignItems: 'center' }]}>
-              <ActivityIndicator size="large" color="#5c51f3" />
+              <ActivityIndicator size="large" color="#7046A5" />
             </View>
           );
         }
@@ -747,8 +997,8 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                       onPress={() => toggleBackendWishlist(item._id)}
                       style={[styles.addNewBtn, { flex: 1, backgroundColor: '#fff1f1', height: 36, marginTop: 10 }]}
                     >
-                      <Trash2 size={14} color="#ef4444" style={{ marginRight: 6 }} />
-                      <Text style={{ color: '#ef4444', fontSize: 12, fontWeight: '700', fontFamily: 'DM Sans' }}>
+                      <Trash2 size={14} color="#E5484D" style={{ marginRight: 6 }} />
+                      <Text style={{ color: '#E5484D', fontSize: 12, fontWeight: '700', fontFamily: 'serif' }}>
                         Remove
                       </Text>
                     </Pressable>
@@ -759,64 +1009,13 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
 
             {wishlist.length === 0 && (
               <View style={styles.emptyCartContainer}>
-                <Bookmark size={48} color="#7a798a" style={styles.emptyIcon} />
+                <Bookmark size={48} color="#817B8D" style={styles.emptyIcon} />
                 <Text style={styles.emptyCartTitle}>No saved items yet</Text>
                 <Text style={styles.emptyCartSubtitle}>
                   Explore products and tap bookmark to add them to your wishlist!
                 </Text>
               </View>
             )}
-          </View>
-        );
-
-      case 'Baking Preferences':
-        return (
-          <View style={styles.subContent}>
-            <Text style={styles.subSectionTitle}>Sweetness Preference</Text>
-            <View style={styles.sweetnessContainer}>
-              {['Low Sugar', 'Standard', 'Extra Sweet'].map((level) => {
-                const isActive = sweetness === level;
-                return (
-                  <Pressable
-                    key={level}
-                    onPress={() => {
-                      setSweetness(level);
-                      updatePreferences({ sweetness: level });
-                    }}
-                    style={[
-                      styles.preferencePill,
-                      { backgroundColor: isActive ? '#5c51f3' : '#ffffff', borderColor: isActive ? '#5c51f3' : '#e2e0ff' },
-                    ]}
-                  >
-                    <Text style={{ color: isActive ? '#ffffff' : '#7a798a', fontSize: 13, fontWeight: '600' }}>
-                      {level}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Text style={styles.subSectionTitle}>Allergies & Dietary Constraints</Text>
-            <View style={styles.dietaryList}>
-              {['Gluten-Free', 'Nut-Free', 'Keto', 'Vegan', 'Egg-Free', 'Dairy-Free'].map((item) => {
-                const isSelected = dietary.includes(item);
-                return (
-                  <Pressable
-                    key={item}
-                    onPress={() => toggleDietary(item)}
-                    style={[
-                      styles.dietaryCheckboxCard,
-                      { borderColor: isSelected ? '#5c51f3' : '#e2e0ff', backgroundColor: isSelected ? '#fafaff' : '#ffffff' },
-                    ]}
-                  >
-                    <Text style={styles.dietaryLabel}>{item}</Text>
-                    <View style={[styles.checkboxOutline, { backgroundColor: isSelected ? '#5c51f3' : '#ffffff', borderColor: isSelected ? '#5c51f3' : '#e2e0ff' }]}>
-                      {isSelected && <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '700' }}>✓</Text>}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
           </View>
         );
 
@@ -834,16 +1033,16 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                 )}
               </View>
               <Pressable onPress={openPaymentDetailsForm} style={styles.paymentDetailsEdit}>
-                <Pencil size={14} color="#5c51f3" />
+                <Pencil size={14} color="#7046A5" />
                 <Text style={styles.addressActionText}>Edit</Text>
               </Pressable>
             </View>
 
             {loadingPaymentMethods && paymentMethods.length === 0 ? (
-              <ActivityIndicator size="large" color="#5c51f3" style={{ marginVertical: 28 }} />
+              <ActivityIndicator size="large" color="#7046A5" style={{ marginVertical: 28 }} />
             ) : (
               paymentMethods.map((pm, idx) => (
-                <View key={pm.id || idx} style={[styles.paymentCard, { backgroundColor: pm.brand === 'VISA' ? '#1e1b4b' : '#475569' }]}>
+                <View key={pm.id || idx} style={[styles.paymentCard, { backgroundColor: pm.brand === 'VISA' ? '#3A275C' : '#7046A5' }]}>
                   <View style={styles.paymentCardHeader}>
                     <Text style={styles.cardBrand}>{pm.brand}</Text>
                     <Pressable onPress={() => removePaymentMethod(pm.id)} accessibilityLabel="Remove payment method">
@@ -868,9 +1067,9 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
               disabled={loadingPaymentMethods || savingPaymentDetails}
             >
               {loadingPaymentMethods || savingPaymentDetails ? (
-                <ActivityIndicator size="small" color="#5c51f3" style={{ marginRight: 8 }} />
+                <ActivityIndicator size="small" color="#7046A5" style={{ marginRight: 8 }} />
               ) : (
-                <Plus size={16} color="#5c51f3" style={{ marginRight: 6 }} />
+                <Plus size={16} color="#7046A5" style={{ marginRight: 6 }} />
               )}
               <Text style={styles.addNewText}>Add payment card</Text>
             </Pressable>
@@ -890,19 +1089,19 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                 <Text style={styles.addressText}>{addr.city}, {addr.zipCode}, {addr.country}</Text>
                 <View style={styles.addressActions}>
                   <Pressable onPress={() => openAddressForm(addr, idx)} style={styles.addressActionButton}>
-                    <Pencil size={14} color="#5c51f3" />
+                    <Pencil size={14} color="#7046A5" />
                     <Text style={styles.addressActionText}>Edit</Text>
                   </Pressable>
                   <Pressable onPress={() => removeAddress(addr, idx)} style={styles.addressActionButton}>
-                    <Trash2 size={14} color="#ef4444" />
-                    <Text style={[styles.addressActionText, { color: '#ef4444' }]}>Remove</Text>
+                    <Trash2 size={14} color="#E5484D" />
+                    <Text style={[styles.addressActionText, { color: '#E5484D' }]}>Remove</Text>
                   </Pressable>
                 </View>
               </View>
             ))}
 
             <Pressable style={styles.addNewBtn} onPress={openNewAddressForm}>
-              <Plus size={16} color="#5c51f3" style={{ marginRight: 6 }} />
+              <Plus size={16} color="#7046A5" style={{ marginRight: 6 }} />
               <Text style={styles.addNewText}>Add delivery address</Text>
             </Pressable>
           </View>
@@ -924,7 +1123,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                     setNotifications(newNotifs);
                     updatePreferences({ notifications: newNotifs });
                   }}
-                  trackColor={{ false: '#e2e0ff', true: '#5c51f3' }}
+                  trackColor={{ false: '#EEE8F5', true: '#7046A5' }}
                 />
               </View>
 
@@ -940,7 +1139,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                     setNotifications(newNotifs);
                     updatePreferences({ notifications: newNotifs });
                   }}
-                  trackColor={{ false: '#e2e0ff', true: '#5c51f3' }}
+                  trackColor={{ false: '#EEE8F5', true: '#7046A5' }}
                 />
               </View>
 
@@ -956,7 +1155,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                     setNotifications(newNotifs);
                     updatePreferences({ notifications: newNotifs });
                   }}
-                  trackColor={{ false: '#e2e0ff', true: '#5c51f3' }}
+                  trackColor={{ false: '#EEE8F5', true: '#7046A5' }}
                 />
               </View>
             </View>
@@ -964,10 +1163,24 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
             <Text style={styles.subSectionTitle}>Security Access</Text>
             <Pressable style={styles.actionRowCard} onPress={() => setPasswordModalVisible(true)}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Shield size={16} color="#5c51f3" style={{ marginRight: 12 }} />
+                <Shield size={16} color="#7046A5" style={{ marginRight: 12 }} />
                 <Text style={styles.actionRowLabel}>Change Account Password</Text>
               </View>
-              <ChevronRight size={14} color="#7a798a" />
+              <ChevronRight size={14} color="#817B8D" />
+            </Pressable>
+
+            <Pressable
+              style={[styles.actionRowCard, styles.dangerActionRowCard]}
+              onPress={() => {
+                setDeleteAccountPassword('');
+                setDeleteAccountModalVisible(true);
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Trash2 size={16} color="#E5484D" style={{ marginRight: 12 }} />
+                <Text style={[styles.actionRowLabel, styles.dangerActionRowLabel]}>Delete My Account</Text>
+              </View>
+              <ChevronRight size={14} color="#E5484D" />
             </Pressable>
           </View>
         );
@@ -1000,12 +1213,12 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
             <Text style={styles.subSectionTitle}>Contact Customer Support</Text>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <Pressable style={styles.supportBtn}>
-                <MessageSquare size={16} color="#5c51f3" style={{ marginRight: 6 }} />
+                <MessageSquare size={16} color="#7046A5" style={{ marginRight: 6 }} />
                 <Text style={styles.supportBtnText}>Chat with Chef Remy</Text>
               </Pressable>
-              <Pressable style={[styles.supportBtn, { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e0ff' }]}>
-                <Phone size={16} color="#5c51f3" style={{ marginRight: 6 }} />
-                <Text style={[styles.supportBtnText, { color: '#5c51f3' }]}>Call Us</Text>
+              <Pressable style={[styles.supportBtn, { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#EEE8F5' }]}>
+                <Phone size={16} color="#7046A5" style={{ marginRight: 6 }} />
+                <Text style={[styles.supportBtnText, { color: '#7046A5' }]}>Call Us</Text>
               </Pressable>
             </View>
           </View>
@@ -1017,35 +1230,95 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <LinearGradient
+      colors={activeSubScreen === null ? ['#FAF6FF', '#F3EAFB', '#ECE0FA'] : ['#FAF8FC', '#FAF8FC']}
+      style={styles.container}
+    >
       <StatusBar style="light" />
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
         bounces={true}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header Section */}
-        <View style={styles.header}>
-          {/* Title Row */}
-          <View style={styles.titleRow}>
-            {activeSubScreen !== null && (
-              <Pressable onPress={() => setActiveSubScreen(null)} style={styles.headerIconCircle} hitSlop={12}>
+        {activeSubScreen === null ? (
+          <LinearGradient
+            colors={['#4E2287', '#7A3CC0', '#632DA8']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroHeader}
+          >
+            {/* Subtle decorative doodles matching the reference header */}
+            <View style={styles.heroChefDoodle}>
+              <ChefHat size={26} color="rgba(255,255,255,0.72)" strokeWidth={1.6} />
+            </View>
+            <View style={styles.heroHeartCenter}>
+              <Heart size={20} color="rgba(255,255,255,0.58)" strokeWidth={1.7} />
+            </View>
+            <View style={styles.heroHeartRight}>
+              <Heart size={18} color="rgba(255,255,255,0.55)" strokeWidth={1.7} />
+            </View>
+            <View style={styles.heroCupcakeGlow} />
+
+            <View style={styles.heroContentRow}>
+              <View style={styles.heroTextCol}>
+                <Text style={styles.heroEyebrow}>Welcome back</Text>
+                <Text style={styles.heroTitle}>My Profile</Text>
+                <Svg width={152} height={9} viewBox="0 0 152 9" style={styles.heroUnderline}>
+                  <Path
+                    d="M2 5.5 C46 1.5, 102 1.8, 150 5.2"
+                    stroke="rgba(255,255,255,0.88)"
+                    strokeWidth={2.8}
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </Svg>
+                <Text style={styles.heroSubtitle}>
+                  Manage your orders, addresses and preferences
+                </Text>
+              </View>
+              <Image
+                source={profileCupcakeImg}
+                style={styles.heroCupcake}
+                contentFit="contain"
+              />
+            </View>
+
+            <Svg
+              width="100%"
+              height={34}
+              viewBox="0 0 400 34"
+              preserveAspectRatio="none"
+              style={styles.heroWave}
+            >
+              <Path
+                d="M0 4 C95 34, 305 34, 400 4 L400 34 L0 34 Z"
+                fill="#F9F5FF"
+              />
+            </Svg>
+          </LinearGradient>
+        ) : (
+          <BakeryHeader
+            eyebrow="My Profile"
+            title={activeSubScreen}
+            left={
+              <Pressable
+                onPress={() => setActiveSubScreen(null)}
+                style={headerIconStyle}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+              >
                 <ArrowLeft size={18} color="#ffffff" />
               </Pressable>
-            )}
-            {activeSubScreen === null && <BakeCraftLogo size={30} />}
-            <Text style={styles.headerTitle}>
-              {activeSubScreen !== null ? activeSubScreen : 'My Profile'}
-            </Text>
-            {activeSubScreen !== null && <View style={{ width: 32 }} />}
-          </View>
-        </View>
+            }
+          />
+        )}
 
         {activeSubScreen === null ? (
           <>
             {/* User Card */}
             <LinearGradient
-              colors={['#ffffff', '#f7f4ff']}
+              colors={['#FFFFFF', '#FBF7FF']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.profileCard}
@@ -1057,54 +1330,107 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                 accessibilityRole="button"
                 accessibilityLabel="Change profile picture"
               >
-                {userAvatar ? (
-                  <Image source={{ uri: userAvatar }} style={[styles.avatar, styles.avatarImage]} contentFit="cover" />
-                ) : (
-                  <View style={[styles.avatar, styles.avatarFallback]}>
-                    <Text style={styles.avatarInitials}>{userInitials || 'MA'}</Text>
+                <LinearGradient
+                  colors={['#CFAFF7', '#9E55E8']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.avatarRing}
+                >
+                  <View style={styles.avatarInnerRing}>
+                    {userAvatar ? (
+                      <Image source={{ uri: userAvatar }} style={styles.avatar} contentFit="cover" />
+                    ) : (
+                      <View style={[styles.avatar, styles.avatarFallback]}>
+                        <Text style={styles.avatarInitials}>{userInitials || 'MA'}</Text>
+                      </View>
+                    )}
                   </View>
-                )}
+                </LinearGradient>
                 <View style={styles.avatarCamera}>
                   {loadingAvatar ? (
                     <ActivityIndicator size="small" color="#ffffff" />
                   ) : (
-                    <Camera size={13} color="#ffffff" />
+                    <Camera size={12} color="#ffffff" />
                   )}
                 </View>
               </Pressable>
+
               <View style={styles.userInfo}>
-                <Text style={styles.userName}>{userName}</Text>
-                <Text style={styles.userEmail}>{userEmail}</Text>
+                <Text style={styles.userName} numberOfLines={1}>{userName}</Text>
+                <View style={styles.userEmailRow}>
+                  <Mail size={13} color="#6E3FA3" style={{ marginRight: 6 }} />
+                  <Text style={styles.userEmail} numberOfLines={1}>{userEmail}</Text>
+                </View>
                 {loadingProfile && (
                   <View style={styles.profileSync}>
-                    <ActivityIndicator size="small" color="#7765d7" />
+                    <ActivityIndicator size="small" color="#7046A5" />
                     <Text style={styles.profileSyncText}>Syncing your profile</Text>
                   </View>
                 )}
               </View>
+
+              <Pressable
+                onPress={openEditProfileModal}
+                style={styles.editPillBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile"
+              >
+                <Pencil size={13} color="#6B3FA0" style={{ marginRight: 5 }} />
+                <Text style={styles.editPillText}>Edit</Text>
+              </Pressable>
             </LinearGradient>
 
             {/* Profile Options List */}
             <View style={styles.menuContainer}>
               {menuItems.map((item, idx) => (
-                <Pressable
-                  key={idx}
-                  style={styles.menuItem}
-                  onPress={() => setActiveSubScreen(item.label)}
-                >
-                  <View style={styles.menuIconCircle}>{item.icon}</View>
-                  <View style={styles.menuTextContainer}>
-                    <Text style={styles.menuLabel}>{item.label}</Text>
-                    <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
-                  </View>
-                  <ChevronRight size={16} color="#7a798a" />
-                </Pressable>
+                <View key={item.label}>
+                  <Pressable
+                    style={styles.menuItem}
+                    onPress={() => setActiveSubScreen(item.label)}
+                  >
+                    <View style={styles.menuIconCircle}>{item.icon}</View>
+                    <View style={styles.menuTextContainer}>
+                      <Text style={styles.menuLabel}>{item.label}</Text>
+                      <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+                    </View>
+                    <ChevronRight size={17} color="#5A338D" />
+                  </Pressable>
+                  {idx < menuItems.length - 1 && <View style={styles.menuDivider} />}
+                </View>
               ))}
             </View>
 
+            {/* Promo Banner Card */}
+            <LinearGradient
+              colors={['#F7EFFF', '#EDE0FC']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.promoCard}
+            >
+              <Image
+                source={profileGiftImg}
+                style={styles.promoGiftImage}
+                contentFit="contain"
+              />
+              <View style={styles.promoVerticalDivider} />
+              <View style={styles.promoTextWrap}>
+                <Text style={styles.promoTitle}>Baking is better together!</Text>
+                <Text style={styles.promoSubtitle}>Get special deals and offers</Text>
+              </View>
+              <Pressable
+                onPress={() => router.push('/products')}
+                style={styles.promoExploreBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Explore special deals and offers"
+              >
+                <Text style={styles.promoExploreText}>Explore</Text>
+                <ChevronRight size={14} color="#4B2A7B" style={{ marginLeft: 2 }} />
+              </Pressable>
+            </LinearGradient>
+
             {/* Log Out Button */}
             <Pressable onPress={onLogout} style={styles.logoutBtn}>
-              <LogOut size={16} color="#ef4444" style={styles.logoutIcon} />
+              <LogOut size={16} color="#E5484D" style={styles.logoutIcon} />
               <Text style={styles.logoutText}>Log Out</Text>
             </Pressable>
           </>
@@ -1127,30 +1453,62 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.formCard}>
-            <Text style={styles.formTitle}>Cardholder details</Text>
-            <Text style={styles.formSubtitle}>
-              Update your mobile number and optionally save your CNIC. Stripe collects your name, email, and billing address during card entry.
-            </Text>
-            <TextInput
-              style={styles.formInput}
-              placeholder="Mobile number"
-              value={paymentDetailsDraft.phone}
-              onChangeText={(phone) => setPaymentDetailsDraft({ ...paymentDetailsDraft, phone })}
-              keyboardType="phone-pad"
-              autoComplete="tel"
-            />
-            <TextInput
-              style={styles.formInput}
-              placeholder={cnicLast4 ? `CNIC (saved ending ${cnicLast4}; leave blank to keep)` : 'CNIC (optional)'}
-              value={paymentDetailsDraft.cnic}
-              onChangeText={(cnic) => setPaymentDetailsDraft({ ...paymentDetailsDraft, cnic })}
-              keyboardType="number-pad"
-              maxLength={15}
-              autoComplete="off"
-            />
-            <Text style={styles.privacyNote}>
-              CNIC is encrypted in your account and is never sent to Stripe. Card numbers are handled by Stripe and are not stored by BakeCraft.
-            </Text>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <Text style={styles.formTitle}>Add payment method</Text>
+              <Text style={styles.formSubtitle}>
+                Enter your card and contact details. First and last name are optional.
+              </Text>
+              <View style={styles.nameInputRow}>
+                <TextInput
+                  style={[styles.formInput, styles.nameInput]}
+                  placeholder="First name (optional)"
+                  value={paymentDetailsDraft.firstName}
+                  onChangeText={(firstName) => setPaymentDetailsDraft({ ...paymentDetailsDraft, firstName })}
+                  autoComplete="given-name"
+                />
+                <TextInput
+                  style={[styles.formInput, styles.nameInput]}
+                  placeholder="Last name (optional)"
+                  value={paymentDetailsDraft.lastName}
+                  onChangeText={(lastName) => setPaymentDetailsDraft({ ...paymentDetailsDraft, lastName })}
+                  autoComplete="family-name"
+                />
+              </View>
+              <TextInput
+                style={styles.formInput}
+                placeholder="Mobile number"
+                value={paymentDetailsDraft.phone}
+                onChangeText={(phone) => setPaymentDetailsDraft({ ...paymentDetailsDraft, phone })}
+                keyboardType="phone-pad"
+                autoComplete="tel"
+              />
+              <TextInput
+                style={styles.formInput}
+                placeholder={cnicLast4 ? `CNIC (saved ending ${cnicLast4}; leave blank to keep)` : 'CNIC (optional)'}
+                value={paymentDetailsDraft.cnic}
+                onChangeText={(cnic) => setPaymentDetailsDraft({ ...paymentDetailsDraft, cnic })}
+                keyboardType="number-pad"
+                maxLength={15}
+                autoComplete="off"
+              />
+              <Text style={styles.cardFieldLabel}>Card number, expiry date, and CVC</Text>
+              <ProfileCardField
+                ref={paymentCardFormRef}
+                countryCode={getStripeCountryCode(
+                  (addresses.find((address) => address.isPrimary) || addresses[0])?.country,
+                )}
+                onCompleteChange={(complete, postalCode) => {
+                  setCardDetailsComplete(complete);
+                  setCardPostalCode(postalCode || '');
+                }}
+              />
+              <Text style={styles.billingDetailsNote}>
+                Billing name and address use your account and saved address. Card details go directly to Stripe and are never stored by BakeCraft.
+              </Text>
+              <Text style={styles.privacyNote}>
+                CNIC is optional, encrypted in your account, and never sent to Stripe.
+              </Text>
+            </ScrollView>
             <View style={styles.modalActions}>
               <Pressable
                 style={[styles.modalButton, styles.modalCancelButton]}
@@ -1167,7 +1525,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                 {savingPaymentDetails ? (
                   <ActivityIndicator color="#ffffff" />
                 ) : (
-                  <Text style={styles.modalSaveText}>Continue to card details</Text>
+                  <Text style={styles.modalSaveText}>Save payment method</Text>
                 )}
               </Pressable>
             </View>
@@ -1224,7 +1582,7 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
                 <Switch
                   value={addressDraft.isPrimary}
                   onValueChange={(isPrimary) => setAddressDraft({ ...addressDraft, isPrimary })}
-                  trackColor={{ false: '#e2e0ff', true: '#5c51f3' }}
+                  trackColor={{ false: '#EEE8F5', true: '#7046A5' }}
                 />
               </View>
             </ScrollView>
@@ -1304,72 +1662,250 @@ export default function ProfileScreen({ onLogout }: ProfileScreenProps) {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+
+      <Modal
+        visible={deleteAccountModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!deletingAccount) setDeleteAccountModalVisible(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.formCard}>
+            <Text style={styles.formTitle}>Delete my account</Text>
+            <Text style={styles.formSubtitle}>
+              This permanently deletes your account and saved profile data. Enter your password to confirm.
+            </Text>
+            <TextInput
+              style={styles.formInput}
+              placeholder="Current password"
+              value={deleteAccountPassword}
+              onChangeText={setDeleteAccountPassword}
+              secureTextEntry
+              autoComplete="current-password"
+              editable={!deletingAccount}
+            />
+            <View style={styles.modalActions}>
+              <Pressable
+                style={[styles.modalButton, styles.modalCancelButton]}
+                onPress={() => {
+                  setDeleteAccountModalVisible(false);
+                  setDeleteAccountPassword('');
+                }}
+                disabled={deletingAccount}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalButton, styles.modalDeleteButton]}
+                onPress={deleteAccount}
+                disabled={deletingAccount}
+              >
+                {deletingAccount ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Delete account</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+      <Modal
+        visible={editProfileModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!savingProfile) setEditProfileModalVisible(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.formCard}>
+            <Text style={styles.formTitle}>Edit profile</Text>
+            <Text style={styles.formSubtitle}>Update your display name and contact phone number.</Text>
+            <TextInput
+              style={styles.formInput}
+              placeholder="Full name"
+              value={profileDraft.name}
+              onChangeText={(name) => setProfileDraft({ ...profileDraft, name })}
+              autoComplete="name"
+              editable={!savingProfile}
+            />
+            <TextInput
+              style={styles.formInput}
+              placeholder="Phone number (optional)"
+              value={profileDraft.phone}
+              onChangeText={(phone) => setProfileDraft({ ...profileDraft, phone })}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              editable={!savingProfile}
+            />
+            <View style={styles.modalActions}>
+              <Pressable
+                style={[styles.modalButton, styles.modalCancelButton]}
+                onPress={() => setEditProfileModalVisible(false)}
+                disabled={savingProfile}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalButton, styles.modalSaveButton]}
+                onPress={saveProfileDetails}
+                disabled={savingProfile}
+              >
+                {savingProfile ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.modalSaveText}>Save</Text>}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f8ff',
+    backgroundColor: '#FAF6FF',
   },
   scrollContainer: {
     flexGrow: 1,
     width: '100%',
   },
-  header: {
-    backgroundColor: '#5c51f3',
-    paddingBottom: 20,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    marginBottom: 20,
+  heroHeader: {
+    paddingTop: 22,
+    paddingBottom: 42,
+    position: 'relative',
+    overflow: 'hidden',
   },
-  titleRow: {
+  heroChefDoodle: {
+    position: 'absolute',
+    top: 14,
+    left: 16,
+    transform: [{ rotate: '-18deg' }],
+    opacity: 0.9,
+  },
+  heroHeartCenter: {
+    position: 'absolute',
+    top: 14,
+    left: '52%',
+    transform: [{ rotate: '12deg' }],
+  },
+  heroHeartRight: {
+    position: 'absolute',
+    top: 18,
+    right: 16,
+    transform: [{ rotate: '-8deg' }],
+  },
+  heroCupcakeGlow: {
+    position: 'absolute',
+    right: -10,
+    top: 12,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(201, 152, 255, 0.22)',
+  },
+  heroContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 16,
     justifyContent: 'space-between',
+    paddingLeft: 26,
+    paddingRight: 10,
   },
-  headerTitle: {
-    fontSize: 22,
+  heroTextCol: {
+    flex: 1,
+    paddingRight: 8,
+    paddingTop: 8,
+  },
+  heroEyebrow: {
+    fontSize: 15,
+    color: '#F4ECFF',
+    fontFamily: 'serif',
+    fontStyle: 'italic',
+    marginBottom: 2,
+    paddingLeft: 16,
+  },
+  heroTitle: {
+    fontSize: 28,
     fontWeight: '700',
     color: '#ffffff',
-    fontFamily: 'DM Sans',
-    flex: 1,
+    fontFamily: 'serif',
+    letterSpacing: 0.2,
   },
-  headerIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
+  heroUnderline: {
+    marginTop: 2,
+    marginBottom: 8,
+  },
+  heroSubtitle: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: '#EAE0FA',
+    fontFamily: 'serif',
+    fontStyle: 'italic',
+    maxWidth: 210,
+  },
+  heroCupcake: {
+    width: 124,
+    height: 136,
+    marginBottom: -10,
+  },
+  heroWave: {
+    position: 'absolute',
+    left: 0,
+    bottom: -1,
   },
   profileCard: {
     flexDirection: 'row',
     backgroundColor: '#ffffff',
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
-    marginHorizontal: 24,
-    padding: 16,
+    borderColor: '#EFE6FA',
+    shadowColor: '#4E2A84',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    elevation: 4,
+    marginHorizontal: 16,
+    marginTop: -12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
   },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+  },
+  avatarRing: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    padding: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInnerRing: {
+    width: 63,
+    height: 63,
+    borderRadius: 31.5,
+    backgroundColor: '#ffffff',
+    padding: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarPressable: {
-    width: 64,
-    height: 64,
-    marginRight: 16,
-  },
-  avatarImage: {
-    marginRight: 0,
+    width: 68,
+    height: 68,
+    marginRight: 14,
   },
   avatarCamera: {
     position: 'absolute',
@@ -1378,14 +1914,14 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#5c51f3',
+    backgroundColor: '#7046A5',
     borderWidth: 2,
     borderColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarFallback: {
-    backgroundColor: '#7765d7',
+    backgroundColor: '#7046A5',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1393,83 +1929,180 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 20,
     fontWeight: '700',
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
   },
   profileSync: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 6,
+    marginTop: 5,
   },
   profileSyncText: {
-    color: '#7765d7',
+    color: '#7046A5',
     fontSize: 11,
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
   },
   userInfo: {
     flex: 1,
+    paddingRight: 8,
   },
   userName: {
-    fontSize: 18,
+    fontSize: 18.5,
     fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#221B38',
+    fontFamily: 'serif',
+  },
+  userEmailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
   },
   userEmail: {
-    fontSize: 13,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
-    marginTop: 2,
+    flex: 1,
+    fontSize: 12.5,
+    color: '#5C5470',
+    fontFamily: 'serif',
+  },
+  editPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3EAFF',
+    borderWidth: 1,
+    borderColor: '#E2D0F8',
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    shadowColor: '#5B2D90',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  editPillText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#4B2A7B',
+    fontFamily: 'serif',
   },
   menuContainer: {
     backgroundColor: '#ffffff',
-    borderRadius: 20,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
-    marginHorizontal: 24,
-    paddingVertical: 8,
-    marginBottom: 20,
+    borderColor: '#EFE6FA',
+    shadowColor: '#4E2A84',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.09,
+    shadowRadius: 16,
+    elevation: 4,
+    marginHorizontal: 16,
+    paddingVertical: 6,
+    marginBottom: 16,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 16,
   },
+  menuDivider: {
+    height: 1,
+    backgroundColor: '#F3EDF9',
+    marginLeft: 74,
+    marginRight: 18,
+  },
   menuIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#eeeeff',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#EFE4FC',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
   },
   menuTextContainer: {
     flex: 1,
+    paddingRight: 8,
   },
   menuLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#221B38',
+    fontFamily: 'serif',
   },
   menuSubtitle: {
-    fontSize: 11,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    fontSize: 12,
+    color: '#6E6782',
+    fontFamily: 'serif',
     marginTop: 2,
+  },
+  promoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E4D2FA',
+    shadowColor: '#4E2A84',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+    marginHorizontal: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 14,
+  },
+  promoGiftImage: {
+    width: 52,
+    height: 52,
+  },
+  promoVerticalDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: '#D8C2F0',
+    marginHorizontal: 12,
+  },
+  promoTextWrap: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  promoTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#241C3B',
+    fontFamily: 'serif',
+  },
+  promoSubtitle: {
+    fontSize: 11.5,
+    color: '#5E5476',
+    fontFamily: 'serif',
+    marginTop: 2,
+  },
+  promoExploreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.72)',
+    borderWidth: 1.5,
+    borderColor: '#7B42BC',
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  promoExploreText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#4B2A7B',
+    fontFamily: 'serif',
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff1f1',
+    backgroundColor: 'rgba(255, 241, 241, 0.92)',
     borderWidth: 1,
     borderColor: '#ffd8d8',
-    borderRadius: 14,
-    marginHorizontal: 24,
-    height: 48,
+    borderRadius: 16,
+    marginHorizontal: 16,
+    height: 46,
   },
   logoutIcon: {
     marginRight: 8,
@@ -1477,22 +2110,81 @@ const styles = StyleSheet.create({
   logoutText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#ef4444',
-    fontFamily: 'DM Sans',
+    color: '#E5484D',
+    fontFamily: 'serif',
   },
   subContent: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 18,
+  },
+  orderUpdatesToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  orderUpdatesIntro: {
+    flex: 1,
+    color: '#817B8D',
+    fontSize: 12,
+    fontFamily: 'serif',
+  },
+  orderUpdatesRefresh: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#EEE8F5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 10,
+  },
+  orderUpdatesError: {
+    borderWidth: 1,
+    borderColor: '#F3C6C6',
+    backgroundColor: '#FFF5F5',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  orderUpdatesErrorText: {
+    color: '#B42318',
+    fontSize: 12,
+    fontFamily: 'serif',
+  },
+  orderUpdatesRetry: {
+    color: '#7046A5',
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  orderUpdatesEmpty: {
+    alignItems: 'center',
+    paddingVertical: 36,
+    paddingHorizontal: 20,
+  },
+  orderUpdatesEmptyTitle: {
+    color: '#292536',
+    fontSize: 15,
+    fontWeight: '700',
+    fontFamily: 'serif',
+    marginTop: 12,
+  },
+  orderUpdatesEmptyText: {
+    color: '#817B8D',
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+    fontFamily: 'serif',
+    marginTop: 5,
   },
   subSectionTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
     marginTop: 10,
     marginBottom: 16,
   },
   orderCardActive: {
-    backgroundColor: '#5c51f3',
+    backgroundColor: '#7046A5',
     borderRadius: 20,
     padding: 16,
     marginBottom: 20,
@@ -1506,8 +2198,8 @@ const styles = StyleSheet.create({
   orderId: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
   },
   statusBadgeActive: {
     flexDirection: 'row',
@@ -1521,46 +2213,172 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 11,
     fontWeight: '700',
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
   },
   orderItemName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333333',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
     marginBottom: 6,
   },
   orderDate: {
     fontSize: 12,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    color: '#817B8D',
+    fontFamily: 'serif',
     marginBottom: 16,
   },
   orderPriceRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: '#e2e0ff',
+    borderTopColor: '#EEE8F5',
     paddingTop: 12,
   },
   orderPriceLabel: {
     fontSize: 12,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    color: '#817B8D',
+    fontFamily: 'serif',
   },
   orderPriceValue: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#5c51f3',
-    fontFamily: 'DM Sans',
+    color: '#7046A5',
+    fontFamily: 'serif',
   },
   orderCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#F1ECF5',
+    shadowColor: '#3B2952',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
     padding: 16,
     marginBottom: 16,
+  },
+  orderUpdateCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#F1ECF5',
+    padding: 16,
+    marginBottom: 14,
+  },
+  orderUpdatesPayment: {
+    color: '#7046A5',
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+  },
+  orderUpdatesPlaced: {
+    color: '#817B8D',
+    fontSize: 11,
+    fontFamily: 'serif',
+    marginTop: -4,
+  },
+  orderUpdateItem: {
+    borderTopWidth: 1,
+    borderTopColor: '#EEE8F5',
+    marginTop: 12,
+    paddingTop: 12,
+  },
+  orderUpdateItemName: {
+    color: '#292536',
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: 'serif',
+  },
+  orderUpdateStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  orderUpdateBaker: {
+    color: '#817B8D',
+    fontSize: 11,
+    fontFamily: 'serif',
+  },
+  orderUpdateStatusText: {
+    color: '#7046A5',
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+  },
+  orderUpdateCancelled: {
+    color: '#E5484D',
+  },
+  orderUpdateCancelledMessage: {
+    color: '#E5484D',
+    fontSize: 12,
+    marginTop: 10,
+  },
+  orderProgressList: {
+    marginTop: 12,
+  },
+  orderProgressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 24,
+  },
+  orderProgressDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#D8D1E2',
+    backgroundColor: '#ffffff',
+    marginRight: 9,
+  },
+  orderProgressDotComplete: {
+    borderColor: '#7046A5',
+    backgroundColor: '#7046A5',
+  },
+  orderProgressLabel: {
+    color: '#A7A1B1',
+    fontSize: 11,
+    fontFamily: 'serif',
+  },
+  orderProgressLabelComplete: {
+    color: '#4E3A67',
+    fontWeight: '600',
+  },
+  orderUpdateEta: {
+    borderRadius: 10,
+    backgroundColor: '#FAF8FC',
+    padding: 10,
+    marginTop: 12,
+  },
+  orderUpdateEtaLabel: {
+    color: '#817B8D',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  orderUpdateEtaValue: {
+    color: '#292536',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 3,
+  },
+  orderUpdateContact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 7,
+    borderWidth: 1,
+    borderColor: '#EEE8F5',
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    marginTop: 10,
+  },
+  orderUpdateContactText: {
+    color: '#7046A5',
+    fontSize: 11,
+    fontWeight: '700',
   },
   statusBadge: {
     flexDirection: 'row',
@@ -1571,49 +2389,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   statusText: {
-    color: '#28a745',
+    color: '#2E9E5B',
     fontSize: 11,
     fontWeight: '700',
-    fontFamily: 'DM Sans',
-  },
-  sweetnessContainer: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 20,
-  },
-  preferencePill: {
-    flex: 1,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dietaryList: {
-    gap: 12,
-  },
-  dietaryCheckboxCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 16,
-  },
-  dietaryLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
-  },
-  checkboxOutline: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontFamily: 'serif',
   },
   paymentCard: {
     borderRadius: 20,
@@ -1647,7 +2426,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 2,
     marginBottom: 24,
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
   },
   paymentCardFooter: {
     flexDirection: 'row',
@@ -1670,7 +2449,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#EEE8F5',
     borderRadius: 16,
     padding: 14,
     marginBottom: 16,
@@ -1680,16 +2459,16 @@ const styles = StyleSheet.create({
     paddingRight: 12,
   },
   paymentContactTitle: {
-    color: '#1c1b24',
+    color: '#292536',
     fontSize: 14,
     fontWeight: '700',
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
     marginBottom: 4,
   },
   paymentContactText: {
-    color: '#7a798a',
+    color: '#817B8D',
     fontSize: 12,
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
     marginTop: 2,
   },
   paymentDetailsEdit: {
@@ -1699,9 +2478,9 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   paymentEmptyText: {
-    color: '#7a798a',
+    color: '#817B8D',
     fontSize: 13,
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
     textAlign: 'center',
     marginVertical: 18,
   },
@@ -1709,22 +2488,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#eeeeff',
+    backgroundColor: '#EEE8F5',
     borderRadius: 14,
     height: 48,
     marginTop: 8,
   },
   addNewText: {
-    color: '#5c51f3',
+    color: '#7046A5',
     fontSize: 14,
     fontWeight: '700',
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
   },
   addressCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#F1ECF5',
+    shadowColor: '#3B2952',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
     padding: 16,
     marginBottom: 16,
   },
@@ -1737,13 +2521,13 @@ const styles = StyleSheet.create({
   addressTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
   },
   addressPrimaryLabel: {
     fontSize: 10,
-    color: '#5c51f3',
-    backgroundColor: '#eeeeff',
+    color: '#7046A5',
+    backgroundColor: '#EEE8F5',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -1751,8 +2535,8 @@ const styles = StyleSheet.create({
   },
   addressText: {
     fontSize: 13,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    color: '#817B8D',
+    fontFamily: 'serif',
     marginTop: 2,
   },
   addressActions: {
@@ -1761,7 +2545,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#f1efff',
+    borderTopColor: '#F1ECF5',
   },
   addressActionButton: {
     flexDirection: 'row',
@@ -1769,16 +2553,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   addressActionText: {
-    color: '#5c51f3',
+    color: '#7046A5',
     fontSize: 12,
     fontWeight: '700',
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
   },
   settingsCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#F1ECF5',
+    shadowColor: '#3B2952',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
@@ -1788,18 +2577,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1efff',
+    borderBottomColor: '#F1ECF5',
   },
   settingLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
   },
   settingSubtitle: {
     fontSize: 11,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    color: '#817B8D',
+    fontFamily: 'serif',
     marginTop: 2,
   },
   actionRowCard: {
@@ -1809,34 +2598,42 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#EEE8F5',
     padding: 16,
   },
   actionRowLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
+  },
+  dangerActionRowCard: {
+    marginTop: 12,
+    backgroundColor: '#fff1f1',
+    borderColor: '#ffd8d8',
+  },
+  dangerActionRowLabel: {
+    color: '#E5484D',
   },
   faqCard: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#EEE8F5',
     padding: 16,
     marginBottom: 12,
   },
   faqQuestion: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
     marginBottom: 6,
   },
   faqAnswer: {
     fontSize: 12,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    color: '#817B8D',
+    fontFamily: 'serif',
     lineHeight: 18,
   },
   supportBtn: {
@@ -1844,7 +2641,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#eeeeff',
+    backgroundColor: '#EEE8F5',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 10,
@@ -1852,15 +2649,15 @@ const styles = StyleSheet.create({
   supportBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#5c51f3',
-    fontFamily: 'DM Sans',
+    color: '#7046A5',
+    fontFamily: 'serif',
   },
   cartCard: {
     flexDirection: 'row',
     backgroundColor: '#ffffff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#EEE8F5',
     padding: 12,
     marginBottom: 16,
     alignItems: 'center',
@@ -1877,20 +2674,20 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
   },
   itemAuthor: {
     fontSize: 11,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    color: '#817B8D',
+    fontFamily: 'serif',
     marginTop: 2,
   },
   itemPrice: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#5c51f3',
-    fontFamily: 'DM Sans',
+    color: '#7046A5',
+    fontFamily: 'serif',
     marginTop: 6,
   },
   controlsRow: {
@@ -1910,13 +2707,13 @@ const styles = StyleSheet.create({
   emptyCartTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
   },
   emptyCartSubtitle: {
     fontSize: 12,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    color: '#817B8D',
+    fontFamily: 'serif',
     textAlign: 'center',
     marginTop: 6,
     paddingHorizontal: 32,
@@ -1939,32 +2736,55 @@ const styles = StyleSheet.create({
   formTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
     marginBottom: 8,
   },
   formSubtitle: {
     fontSize: 12,
-    color: '#7a798a',
-    fontFamily: 'DM Sans',
+    color: '#817B8D',
+    fontFamily: 'serif',
     marginBottom: 14,
   },
   privacyNote: {
-    color: '#7a798a',
+    color: '#817B8D',
     fontSize: 11,
     lineHeight: 16,
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
     marginTop: 12,
   },
   formInput: {
     minHeight: 46,
     borderWidth: 1,
-    borderColor: '#e2e0ff',
+    borderColor: '#EEE8F5',
     borderRadius: 12,
     paddingHorizontal: 14,
     marginTop: 10,
-    color: '#1c1b24',
-    fontFamily: 'DM Sans',
+    color: '#292536',
+    fontFamily: 'serif',
+  },
+  nameInputRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
+  },
+  nameInput: {
+    flex: 1,
+    marginTop: 0,
+  },
+  cardFieldLabel: {
+    color: '#292536',
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: 'serif',
+    marginTop: 16,
+  },
+  billingDetailsNote: {
+    color: '#817B8D',
+    fontSize: 11,
+    lineHeight: 16,
+    fontFamily: 'serif',
+    marginTop: 12,
   },
   modalSwitchRow: {
     flexDirection: 'row',
@@ -1986,21 +2806,24 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   modalCancelButton: {
-    backgroundColor: '#f4f2ff',
+    backgroundColor: '#F1ECF5',
   },
   modalSaveButton: {
-    backgroundColor: '#5c51f3',
+    backgroundColor: '#7046A5',
+  },
+  modalDeleteButton: {
+    backgroundColor: '#E5484D',
   },
   modalCancelText: {
-    color: '#5c51f3',
+    color: '#7046A5',
     fontSize: 13,
     fontWeight: '700',
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
   },
   modalSaveText: {
     color: '#ffffff',
     fontSize: 13,
     fontWeight: '700',
-    fontFamily: 'DM Sans',
+    fontFamily: 'serif',
   },
 });

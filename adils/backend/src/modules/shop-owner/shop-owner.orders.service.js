@@ -64,6 +64,7 @@ function mapOrderForOwner(order, ownerId) {
       price: item.price,
       image: item.image || '',
       status: normalizedStatus(item, order.status),
+      estimatedDeliveryAt: item.estimatedDeliveryAt || null,
     }));
 
   if (!items.length) return null;
@@ -363,7 +364,7 @@ export class ShopOwnerOrderService {
     };
   }
 
-  static async updateItemStatus(ownerId, orderId, itemId, status) {
+  static async updateItemStatus(ownerId, orderId, itemId, status, estimatedDeliveryAt) {
     if (!mongoose.isValidObjectId(orderId) || !mongoose.isValidObjectId(itemId)) {
       throw new ApiError(404, 'Order item not found');
     }
@@ -379,13 +380,18 @@ export class ShopOwnerOrderService {
     }
 
     const currentStatus = normalizedStatus(item, order.status);
-    if (status !== currentStatus && !nextStatuses[currentStatus]?.includes(status)) {
+    if (status && status !== currentStatus && !nextStatuses[currentStatus]?.includes(status)) {
       throw new ApiError(400, `Cannot change order item status from ${currentStatus} to ${status}`);
     }
 
-    item.ownerStatus = status;
-    if (order.items.every((orderItem) => isShopOwnerOrderItem(orderItem, ownerId))) {
-      order.status = status;
+    if (status) {
+      item.ownerStatus = status;
+      if (order.items.every((orderItem) => isShopOwnerOrderItem(orderItem, ownerId))) {
+        order.status = status;
+      }
+    }
+    if (estimatedDeliveryAt !== undefined) {
+      item.estimatedDeliveryAt = estimatedDeliveryAt;
     }
     await order.save();
     return mapOrderForOwner(order, ownerId);

@@ -3,30 +3,30 @@ import { Platform } from 'react-native';
 
 export const Theme = {
   colors: {
-    primary: '#5c51f3', // BakeCraft primary purple
-    secondary: '#9d94ff', // Light purple
-    accent: '#5c51f3',
+    primary: '#7046A5', // BakeCraft plum (matches Home)
+    secondary: '#9E55E8', // Accent purple
+    accent: '#9E55E8',
     
     // Status colors
-    success: '#28a745',
+    success: '#2E9E5B',
     warning: '#f97316',
-    danger: '#ef4444',
+    danger: '#E5484D',
     info: '#3b82f6',
 
     // Themes
     light: {
-      text: '#1c1b24', // Dark text
-      textSecondary: '#7a798a', // Muted text
-      textMuted: '#a09ebd', // Lighter muted
-      background: '#f4f3ff', // Light lilac background
+      text: '#292536', // Ink
+      textSecondary: '#756390', // Muted plum
+      textMuted: '#817B8D',
+      background: '#FAF8FC',
       card: '#ffffff',
-      border: '#e2e0ff',
-      input: '#eeeeff',
-      notification: '#ef4444',
-      primary: '#5c51f3',
-      success: '#28a745',
+      border: '#EEE8F5',
+      input: '#EEE8F5',
+      notification: '#E5484D',
+      primary: '#7046A5',
+      success: '#2E9E5B',
       warning: '#f97316',
-      danger: '#ef4444',
+      danger: '#E5484D',
       info: '#3b82f6',
     },
     dark: {
@@ -37,11 +37,11 @@ export const Theme = {
       card: '#1c1b24',
       border: '#2c2a3d',
       input: '#222030',
-      notification: '#ef4444',
-      primary: '#9d94ff',
-      success: '#28a745',
+      notification: '#E5484D',
+      primary: '#B995D7',
+      success: '#2E9E5B',
       warning: '#f97316',
-      danger: '#ef4444',
+      danger: '#E5484D',
       info: '#3b82f6',
     }
   },
@@ -66,7 +66,7 @@ export const Theme = {
 
   shadows: Platform.select({
     ios: {
-      sm: { shadowColor: '#5c51f3', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 4 },
+      sm: { shadowColor: '#3B2952', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 4 },
       md: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 16 },
       lg: { shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 24 },
     },
@@ -76,7 +76,7 @@ export const Theme = {
       lg: { elevation: 12 },
     },
     web: {
-      sm: '0 2px 4px rgba(92, 81, 243, 0.08)',
+      sm: '0 2px 4px rgba(59, 41, 82, 0.08)',
       md: '0 4px 16px rgba(0, 0, 0, 0.15)',
       lg: '0 10px 24px rgba(0, 0, 0, 0.2)',
     },

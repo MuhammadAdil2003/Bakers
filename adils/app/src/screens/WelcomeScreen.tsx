@@ -60,7 +60,7 @@ export default function WelcomeScreen({ onNavigate }: WelcomeScreenProps) {
         style={[styles.loginButton, loginAnimatedStyle]}
       >
         <LinearGradient
-          colors={['#7046A5', '#5A3788']}
+          colors={['#3A275C', '#7046A5']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.loginButtonGradient}
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     marginBottom: 19,
   },
   title: {
-    color: '#28153e',
+    color: '#292536',
     fontSize: 23,
     lineHeight: 29,
     fontWeight: '700',
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
     marginBottom: 7,
   },
   description: {
-    color: '#78678a',
+    color: '#756390',
     fontSize: 13,
     lineHeight: 19,
     textAlign: 'center',
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     overflow: 'hidden',
     marginBottom: 11,
-    shadowColor: '#4A3260',
+    shadowColor: '#3B2952',
     shadowOpacity: 0.18,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 5 },
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 26,
     borderWidth: 1,
-    borderColor: '#D8C8E5',
+    borderColor: '#E4D9EA',
     backgroundColor: '#FFFFFF',
     marginBottom: 16,
   },

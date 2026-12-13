@@ -3,7 +3,7 @@ import { StripeProvider } from '@stripe/stripe-react-native';
 
 export const StripeWrapper = ({ children, publishableKey }: { children: React.ReactNode, publishableKey: string }) => {
   return (
-    <StripeProvider publishableKey={publishableKey}>
+    <StripeProvider publishableKey={publishableKey} urlScheme="adil">
       <>{children}</>
     </StripeProvider>
   );

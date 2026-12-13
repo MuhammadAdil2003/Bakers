@@ -11,7 +11,17 @@ export interface ShopOwnerUser {
     logo: string;
     status: 'pending' | 'approved' | 'rejected' | 'suspended';
     rejectionReason: string;
+    suspensionReason?: string;
   };
+}
+
+export interface ShopOwnerWarning {
+  _id: string;
+  severity: 'notice' | 'warning' | 'final_warning';
+  title: string;
+  message: string;
+  acknowledged: boolean;
+  createdAt: string;
 }
 
 export interface ShopProduct {
@@ -50,6 +60,7 @@ export interface ShopOwnerOrderItem {
   price: number;
   image: string;
   status: ShopOrderStatus;
+  estimatedDeliveryAt?: string | null;
 }
 
 export interface ShopOwnerOrder {
@@ -221,9 +232,20 @@ export const shopOwnerApi = {
       `/api/v1/shop-owner/orders?page=${page}&limit=${limit}`
     ),
 
-  updateOrderItemStatus: (orderId: string, itemId: string, status: ShopOrderStatus) =>
+  updateOrderItemStatus: (
+    orderId: string,
+    itemId: string,
+    update: { status?: ShopOrderStatus; estimatedDeliveryAt?: string | null },
+  ) =>
     request<ShopOwnerOrder>(`/api/v1/shop-owner/orders/${orderId}/items/${itemId}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(update),
+    }),
+
+  getWarnings: () => request<ShopOwnerWarning[]>('/api/v1/shop-owner/warnings'),
+
+  acknowledgeWarning: (warningId: string) =>
+    request<ShopOwnerWarning>(`/api/v1/shop-owner/warnings/${warningId}/acknowledge`, {
+      method: 'PATCH',
     }),
 };

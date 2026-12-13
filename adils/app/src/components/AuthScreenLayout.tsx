@@ -56,7 +56,7 @@ export function AuthScreenLayout({
 
           <View style={styles.brandLockup}>
             <View style={styles.brandMark}>
-              <ChefHat size={66} color="#32164e" strokeWidth={1.8} />
+              <ChefHat size={66} color="#3B2952" strokeWidth={1.8} />
               <Wheat size={30} color="#dc913a" strokeWidth={1.8} style={styles.brandWheat} />
             </View>
             <Text style={styles.brandWordmark}>
@@ -85,7 +85,7 @@ export function AuthScreenLayout({
             />
             <Path
               d="M306 12 C340 13 368 24 390 27 L390 44 L331 44 C320 34 312 23 306 12 Z"
-              fill="#D8C2E8"
+              fill="#E4D9EA"
               opacity={0.78}
             />
           </Svg>
@@ -108,7 +108,7 @@ export function AuthScreenLayout({
             />
             <Path
               d="M0 52 C58 49 103 77 165 69 C226 61 282 37 336 50 C359 55 378 62 390 67 L390 78 L0 78 Z"
-              fill="#D8C2E8"
+              fill="#E4D9EA"
               opacity={0.9}
             />
             <Path
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   welcomeSubtitle: {
-    color: '#494052',
+    color: '#514B5D',
     fontSize: 14,
     lineHeight: 21,
     marginTop: 3,
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#EEE8F5',
-    shadowColor: '#38244D',
+    shadowColor: '#3B2952',
     shadowOpacity: 0.1,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 9 },

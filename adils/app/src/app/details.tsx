@@ -164,7 +164,7 @@ export default function DetailsScreen() {
                   <Share2 size={22} color="#292536" />
                 </Pressable>
                 <Pressable onPress={() => toggleSaveItem(product.title)} style={[styles.iconBtn, { marginLeft: 12 }]}>
-                  <Heart size={22} color={isSaved ? '#ef4444' : '#292536'} fill={isSaved ? '#ef4444' : 'transparent'} />
+                  <Heart size={22} color={isSaved ? '#E5484D' : '#292536'} fill={isSaved ? '#E5484D' : 'transparent'} />
                 </Pressable>
               </View>
             </View>
@@ -180,7 +180,7 @@ export default function DetailsScreen() {
                   <Share2 size={22} color="#292536" />
                 </Pressable>
                 <Pressable onPress={() => toggleSaveItem(product.title)} style={[styles.iconBtn, { marginLeft: 12 }]}>
-                  <Heart size={22} color={isSaved ? '#ef4444' : '#292536'} fill={isSaved ? '#ef4444' : 'transparent'} />
+                  <Heart size={22} color={isSaved ? '#E5484D' : '#292536'} fill={isSaved ? '#E5484D' : 'transparent'} />
                 </Pressable>
               </View>
             </View>
@@ -200,7 +200,7 @@ export default function DetailsScreen() {
           </View>
 
           <View style={styles.ratingRow}>
-            <Star size={16} color="#f5a623" fill="#f5a623" />
+            <Star size={16} color="#F1AB38" fill="#F1AB38" />
             <Text style={styles.ratingText}>{product.rating.toFixed(1)} <Text style={styles.reviewCount}>({product.reviewsCount} reviews)</Text></Text>
           </View>
 
@@ -265,7 +265,7 @@ export default function DetailsScreen() {
                       const rating = index + 1;
                       return (
                         <Pressable key={rating} onPress={() => setReviewRating(rating)} accessibilityRole="button" accessibilityLabel={`${rating} stars`}>
-                          <Star size={26} color="#f5a623" fill={rating <= reviewRating ? '#f5a623' : 'transparent'} />
+                          <Star size={26} color="#F1AB38" fill={rating <= reviewRating ? '#F1AB38' : 'transparent'} />
                         </Pressable>
                       );
                     })}
@@ -501,20 +501,20 @@ const styles = StyleSheet.create({
   },
   reviewStars: {
     marginTop: 5,
-    color: '#f5a623',
+    color: '#F1AB38',
     fontSize: 13,
   },
   verifiedLabel: {
     alignSelf: 'flex-start',
     marginTop: 4,
-    color: '#177245',
+    color: '#2E9E5B',
     fontSize: 10,
     fontWeight: '600',
     fontFamily: 'DM Sans',
   },
   reviewComment: {
     marginTop: 8,
-    color: '#494052',
+    color: '#514B5D',
     fontSize: 13,
     lineHeight: 20,
     fontFamily: 'DM Sans',
@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingLeft: 12,
     borderLeftWidth: 2,
-    borderLeftColor: '#d8b4fe',
+    borderLeftColor: '#B995D7',
   },
   ownerReplyTitle: {
     color: '#7046A5',
@@ -533,13 +533,13 @@ const styles = StyleSheet.create({
   },
   reviewError: {
     marginVertical: 10,
-    color: '#b42318',
+    color: '#E5484D',
     fontSize: 12,
     fontFamily: 'DM Sans',
   },
   reviewSuccess: {
     marginVertical: 10,
-    color: '#177245',
+    color: '#2E9E5B',
     fontSize: 12,
     fontFamily: 'DM Sans',
   },
@@ -598,7 +598,7 @@ const styles = StyleSheet.create({
   },
   descriptionText: {
     fontSize: 14,
-    color: '#494052',
+    color: '#514B5D',
     lineHeight: 22,
     fontFamily: 'DM Sans',
   },
@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
   ingredientsText: {
     flex: 1,
     fontSize: 13,
-    color: '#494052',
+    color: '#514B5D',
     marginLeft: 10,
     lineHeight: 20,
     fontFamily: 'DM Sans',
@@ -662,7 +662,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#38244D',
+    shadowColor: '#3B2952',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.14,
     shadowRadius: 8,

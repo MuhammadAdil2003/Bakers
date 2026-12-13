@@ -13,6 +13,7 @@ export interface CatalogProduct {
   ingredients: string;
   isPopular: boolean;
   isAvailable: boolean;
+  discount: number;
 }
 
 type ProductRecord = Record<string, unknown>;
@@ -61,6 +62,7 @@ export function normalizeCatalogProduct(value: unknown): CatalogProduct {
     isAvailable: typeof product.isAvailable === 'boolean'
       ? product.isAvailable
       : product.inStock !== false,
+    discount: asNumber(product.discount, 0),
   };
 }
 

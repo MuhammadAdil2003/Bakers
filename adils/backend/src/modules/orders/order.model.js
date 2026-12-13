@@ -44,6 +44,10 @@ const orderItemSchema = new mongoose.Schema({
     enum: Object.values(ORDER_STATUS),
     default: undefined,
   },
+  estimatedDeliveryAt: {
+    type: Date,
+    default: null,
+  },
 });
 
 const orderSchema = new mongoose.Schema(

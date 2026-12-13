@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     top: 60,
     left: 20,
     right: 20,
-    backgroundColor: '#28a745',
+    backgroundColor: '#2E9E5B',
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 16,
