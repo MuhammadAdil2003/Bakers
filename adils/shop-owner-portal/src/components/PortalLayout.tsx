@@ -6,6 +6,7 @@ import {
   Settings,
   ShoppingBag,
   Store,
+  Tag,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
           <section>
             <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-stone-500">Management</p>
             <NavItem icon={Package} label="Products" to="/products" active={pathname === '/products'} />
+            <NavItem icon={Tag} label="Special Deals" to="/deals" active={pathname === '/deals'} />
             <NavItem icon={ShoppingBag} label="Orders" to="/orders" active={pathname === '/orders'} />
             <NavItem icon={BarChart3} label="Reports" to="/reports" active={pathname === '/reports'} />
             <NavItem icon={ClipboardList} label="Reviews" to="/reviews" active={pathname === '/reviews'} />

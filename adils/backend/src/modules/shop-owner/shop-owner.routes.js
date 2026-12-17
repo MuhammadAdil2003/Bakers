@@ -20,6 +20,7 @@ import {
 import shopOwnerProductRoutes from './shop-owner.products.routes.js';
 import shopOwnerOrderRoutes from './shop-owner.orders.routes.js';
 import shopOwnerReviewRoutes from './shop-owner.reviews.routes.js';
+import shopOwnerDealRoutes from '../deals/deal.shopOwner.routes.js';
 import {
   getShopOwnerDashboard,
   getShopOwnerReports,
@@ -100,6 +101,14 @@ router.use(
   requireShopOwner,
   requireApprovedShopOwner,
   shopOwnerReviewRoutes
+);
+router.use(
+  '/deals',
+  protect,
+  authorize(ROLES.SHOP_OWNER),
+  requireShopOwner,
+  requireApprovedShopOwner,
+  shopOwnerDealRoutes
 );
 
 export default router;

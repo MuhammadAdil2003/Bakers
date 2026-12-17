@@ -4,6 +4,7 @@ import { Product } from '../src/modules/products/product.model.js';
 import { AuditLog } from '../src/modules/admin/auditLog.model.js';
 import { Complaint } from '../src/modules/complaints/complaint.model.js';
 import { ShopWarning } from '../src/modules/complaints/shopWarning.model.js';
+import { Deal } from '../src/modules/deals/deal.model.js';
 import { ShopOwnerService } from '../src/modules/shop-owner/shop-owner.service.js';
 import { ComplaintService } from '../src/modules/complaints/complaint.service.js';
 import {
@@ -163,6 +164,7 @@ describe('Complaints & Shop Moderation', () => {
     jest.spyOn(User, 'findOne').mockResolvedValue(shopOwnerDoc);
     const delProducts = jest.spyOn(Product, 'deleteMany').mockResolvedValue({});
     const delWarnings = jest.spyOn(ShopWarning, 'deleteMany').mockResolvedValue({});
+    const delDeals = jest.spyOn(Deal, 'deleteMany').mockResolvedValue({});
     const delUser = jest.spyOn(User, 'deleteOne').mockResolvedValue({});
     jest.spyOn(AuditLog, 'create').mockResolvedValue({});
 
@@ -173,6 +175,7 @@ describe('Complaints & Shop Moderation', () => {
 
     expect(delProducts).toHaveBeenCalledWith({ shopOwner: 'shop-99' });
     expect(delWarnings).toHaveBeenCalledWith({ shopOwner: 'shop-99' });
+    expect(delDeals).toHaveBeenCalledWith({ shopOwner: 'shop-99' });
     expect(delUser).toHaveBeenCalledWith({ _id: 'shop-99' });
     expect(res).toEqual({ id: 'shop-99', shopName: 'Bad Bakes' });
   });

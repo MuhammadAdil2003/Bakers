@@ -12,6 +12,7 @@ import { ReportsPage } from './pages/ReportsPage';
 import { ShopProfilePage } from './pages/ShopProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ReviewsPage } from './pages/ReviewsPage';
+import { DealsPage } from './pages/DealsPage';
 
 function ProtectedOwnerPage({ children }: { children: ReactNode }) {
   const { user } = useShopOwnerAuth();
@@ -35,6 +36,7 @@ function PortalRoutes() {
       <Route path="/orders" element={<ProtectedOwnerPage><OrdersPage /></ProtectedOwnerPage>} />
       <Route path="/reports" element={<ProtectedOwnerPage><ReportsPage /></ProtectedOwnerPage>} />
       <Route path="/reviews" element={<ProtectedOwnerPage><ReviewsPage /></ProtectedOwnerPage>} />
+      <Route path="/deals" element={<ProtectedOwnerPage><DealsPage /></ProtectedOwnerPage>} />
       <Route path="/profile" element={<ProtectedOwnerPage><ShopProfilePage /></ProtectedOwnerPage>} />
       <Route path="/settings" element={<ProtectedOwnerPage><SettingsPage /></ProtectedOwnerPage>} />
       <Route path="*" element={<Navigate to={signedIn ? (user?.shop.status === 'approved' ? '/dashboard' : '/waiting') : '/login'} replace />} />

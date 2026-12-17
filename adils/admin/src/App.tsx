@@ -19,13 +19,13 @@ import { CoursesPage } from './pages/CoursesPage';
 import { CourseDetailPage } from './pages/CourseDetailPage';
 import { EnrollmentsPage } from './pages/EnrollmentsPage';
 import { CalculatorPage } from './pages/CalculatorPage';
-import { MediaPage } from './pages/MediaPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
 import { ShopRequestsPage } from './pages/ShopRequestsPage';
 import { ComplaintsPage } from './pages/ComplaintsPage';
+import { DealsPage } from './pages/DealsPage';
 import { KnowledgeBasePage } from './pages/KnowledgeBasePage';
 
 export default function App() {
@@ -55,6 +55,7 @@ export default function App() {
               <Route path="users/:id" element={<UserDetailPage />} />
               <Route path="shop-requests" element={<ShopRequestsPage />} />
               <Route path="complaints" element={<ComplaintsPage />} />
+              <Route path="deals" element={<DealsPage />} />
               <Route path="knowledge-base" element={<KnowledgeBasePage />} />
 
               {/* Products */}
@@ -77,7 +78,6 @@ export default function App() {
 
               {/* Tools */}
               <Route path="calculator" element={<CalculatorPage />} />
-              <Route path="media" element={<MediaPage />} />
 
               {/* System */}
               <Route path="notifications" element={<NotificationsPage />} />

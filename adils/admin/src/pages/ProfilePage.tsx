@@ -20,7 +20,7 @@ export function ProfilePage() {
 
   // Profile fields
   const [name, setName] = useState(user?.name || '');
-  const [avatar, setAvatar] = useState(user?.avatar || '');
+  const [avatar, setAvatar] = useState(user?.avatar || (user as any)?.avatarUrl || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 

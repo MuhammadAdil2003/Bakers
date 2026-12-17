@@ -17,6 +17,8 @@ import shopOwnerRoutes from '../modules/shop-owner/shop-owner.routes.js';
 import shopOwnerAdminRoutes from '../modules/shop-owner/shop-owner.admin.routes.js';
 import complaintRoutes from '../modules/complaints/complaint.routes.js';
 import complaintAdminRoutes from '../modules/complaints/complaint.admin.routes.js';
+import dealRoutes from '../modules/deals/deal.routes.js';
+import dealAdminRoutes from '../modules/deals/deal.admin.routes.js';
 import knowledgeRoutes from '../modules/knowledge/knowledge.routes.js';
 import chatbotRoutes from '../modules/chatbot/chatbot.routes.js';
 
@@ -41,6 +43,8 @@ router.use('/shop-owner', shopOwnerRoutes);
 router.use('/admin/shop-owners', shopOwnerAdminRoutes);
 router.use('/complaints', complaintRoutes);
 router.use('/admin/complaints', complaintAdminRoutes);
+router.use('/deals', dealRoutes);
+router.use('/admin/deals', dealAdminRoutes);
 router.use('/admin/kb', knowledgeRoutes);
 router.use('/', chatbotRoutes);
 

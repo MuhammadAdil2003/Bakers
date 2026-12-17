@@ -1,19 +1,21 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   ArrowLeft,
   Cake,
+  Calendar,
   Check,
   ChefHat,
   Copy,
+  RefreshCw,
   ShoppingBag,
-  Sparkles,
   Star,
+  Store,
   Tag,
 } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -33,63 +35,110 @@ interface OffersDealsScreenProps {
   onBack?: () => void;
 }
 
-const PROMO_OFFERS = [
+interface LiveDeal {
+  _id: string;
+  title: string;
+  description: string;
+  promoCode: string;
+  discountType: 'percentage' | 'fixed' | 'free_delivery';
+  discountValue: number;
+  badgeText: string;
+  minOrderAmount: number;
+  category: string;
+  image?: string;
+  shopName: string;
+  createdByRole: 'admin' | 'shop_owner';
+  expiresAt?: string | null;
+}
+
+const FALLBACK_DEALS: LiveDeal[] = [
   {
-    code: 'BAKEFIRST',
-    badge: '20% OFF',
+    _id: 'default:bakefirst',
     title: 'Your First BakeHouse Order',
-    subtitle: 'Valid on all artisan cakes & pastries above Rs. 500.',
-    category: undefined,
-    colors: ['#FCEBF4', '#F3E7FD'] as [string, string],
-  },
-  {
-    code: 'SWEET15',
-    badge: '15% OFF',
-    title: 'Weekend Pastry & Cookie Box',
-    subtitle: 'Save 15% on curated pastries and cookie assortments.',
-    category: 'Pastries',
-    colors: ['#F5ECFF', '#E9DBFA'] as [string, string],
-  },
-  {
-    code: 'FREEDEL',
-    badge: 'FREE DELIVERY',
-    title: 'Custom Celebration Cakes',
-    subtitle: 'Complimentary doorstep delivery on orders over Rs. 2,000.',
-    category: 'Cakes',
-    colors: ['#F9EEFC', '#EFE2FB'] as [string, string],
+    description: 'Valid on artisan cakes & pastries above Rs. 500.',
+    promoCode: 'BAKEFIRST',
+    discountType: 'percentage',
+    discountValue: 20,
+    badgeText: '20% OFF',
+    minOrderAmount: 500,
+    category: 'All',
+    shopName: 'BakeHouse Official',
+    createdByRole: 'admin',
   },
 ];
 
 export default function OffersDealsScreen({ onBack }: OffersDealsScreenProps) {
   const router = useRouter();
   const { addToCart, setToastMessage } = useAppStore();
+  const [liveDeals, setLiveDeals] = useState<LiveDeal[]>([]);
   const [deals, setDeals] = useState<CatalogProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  useEffect(() => {
-    let mounted = true;
-    apiClient
-      .get('/products', { params: { limit: 24 } })
-      .then((res) => {
-        if (!mounted) return;
-        const list = normalizeProductsResponse(res.data);
-        const sorted = [...list].sort((a, b) => {
+  const resolveMediaUrl = (uri?: string) => {
+    if (!uri) return '';
+    if (uri.startsWith('/')) {
+      const origin = apiClient.defaults.baseURL?.replace(/\/api\/v1\/?$/, '') || '';
+      return `${origin}${uri}`;
+    }
+    return uri;
+  };
+
+  const fetchOffersAndProducts = useCallback(async () => {
+    const [dealsRes, productsRes] = await Promise.allSettled([
+      apiClient.get('/deals'),
+      apiClient.get('/products', { params: { limit: 24 } }),
+    ]);
+
+    const nextLiveDeals: LiveDeal[] =
+      dealsRes.status === 'fulfilled' && Array.isArray(dealsRes.value.data?.data)
+        ? dealsRes.value.data.data
+        : [];
+
+    let nextProducts: CatalogProduct[] = [];
+    if (productsRes.status === 'fulfilled') {
+      const list = normalizeProductsResponse(productsRes.value.data);
+      nextProducts = [...list]
+        .sort((a, b) => {
           if (b.discount !== a.discount) return b.discount - a.discount;
           return Number(b.isPopular) - Number(a.isPopular);
-        });
-        setDeals(sorted.slice(0, 8));
-      })
-      .catch(() => {
-        if (mounted) setDeals([]);
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
+        })
+        .slice(0, 8);
+    }
+
+    return { nextLiveDeals, nextProducts };
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+      fetchOffersAndProducts()
+        .then(({ nextLiveDeals, nextProducts }) => {
+          if (!mounted) return;
+          setLiveDeals(nextLiveDeals);
+          setDeals(nextProducts);
+        })
+        .finally(() => {
+          if (mounted) setLoading(false);
+        });
+      return () => {
+        mounted = false;
+      };
+    }, [fetchOffersAndProducts])
+  );
+
+  const refreshAll = async () => {
+    setLoading(true);
+    try {
+      const { nextLiveDeals, nextProducts } = await fetchOffersAndProducts();
+      setLiveDeals(nextLiveDeals);
+      setDeals(nextProducts);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const displayDeals = liveDeals.length > 0 ? liveDeals : FALLBACK_DEALS;
 
   const handleBack = () => {
     if (onBack) onBack();
@@ -115,7 +164,7 @@ export default function OffersDealsScreen({ onBack }: OffersDealsScreenProps) {
           <BakeryHeader
             eyebrow="BakeHouse Specials"
             title="Offers & Deals"
-            subtitle="Special discounts and promotional offers"
+            subtitle="Special discounts & offers from BakeHouse & shops"
             waveColor="#FAF6FF"
             left={
               <Pressable
@@ -128,24 +177,50 @@ export default function OffersDealsScreen({ onBack }: OffersDealsScreenProps) {
                 <ArrowLeft size={18} color="#FFFFFF" />
               </Pressable>
             }
+            right={
+              <Pressable
+                onPress={() => void refreshAll()}
+                disabled={loading}
+                style={headerIconStyle}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh deals"
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <RefreshCw size={17} color="#FFFFFF" />
+                )}
+              </Pressable>
+            }
           />
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionAccent} />
-              <Text style={styles.sectionTitle}>Active Promo Codes</Text>
+              <Text style={styles.sectionTitle}>Special Deals</Text>
             </View>
 
-            {PROMO_OFFERS.map((offer) => {
-              const isCopied = copiedCode === offer.code;
+            {displayDeals.map((offer, idx) => {
+              const isCopied = offer.promoCode ? copiedCode === offer.promoCode : false;
+              const colors: [string, string] =
+                idx % 2 === 0 ? ['#FCEBF4', '#F3E7FD'] : ['#F5ECFF', '#E9DBFA'];
+              const dealImg = resolveMediaUrl(offer.image);
               return (
                 <LinearGradient
-                  key={offer.code}
-                  colors={offer.colors}
+                  key={offer._id}
+                  colors={colors}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.offerCard}
                 >
+                  {dealImg ? (
+                    <Image
+                      source={{ uri: dealImg }}
+                      style={styles.offerImage}
+                      contentFit="cover"
+                    />
+                  ) : null}
+
                   <View style={styles.offerTopRow}>
                     <LinearGradient
                       colors={['#9E42C8', '#6B34A6']}
@@ -154,32 +229,67 @@ export default function OffersDealsScreen({ onBack }: OffersDealsScreenProps) {
                       style={styles.offerBadge}
                     >
                       <Tag size={12} color="#FFFFFF" fill="#FFFFFF" />
-                      <Text style={styles.offerBadgeText}>{offer.badge}</Text>
+                      <Text style={styles.offerBadgeText}>{offer.badgeText}</Text>
                     </LinearGradient>
-                    <Sparkles size={16} color="#8D4ED0" />
+
+                    <View style={styles.shopTag}>
+                      <Store size={12} color="#5D3296" />
+                      <Text style={styles.shopTagText}>{offer.shopName}</Text>
+                    </View>
                   </View>
 
                   <Text style={styles.offerTitle}>{offer.title}</Text>
-                  <Text style={styles.offerSubtitle}>{offer.subtitle}</Text>
+                  {offer.description ? (
+                    <Text style={styles.offerSubtitle}>{offer.description}</Text>
+                  ) : null}
+
+                  {offer.minOrderAmount > 0 || offer.expiresAt ? (
+                    <View style={styles.metaRow}>
+                      {offer.minOrderAmount > 0 ? (
+                        <Text style={styles.metaInfoText}>Min Rs. {offer.minOrderAmount}</Text>
+                      ) : null}
+                      {offer.expiresAt ? (
+                        <View style={styles.metaDateRow}>
+                          <Calendar size={11} color="#6E6782" />
+                          <Text style={styles.metaInfoText}>
+                            Ends {new Date(offer.expiresAt).toLocaleDateString()}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
 
                   <View style={styles.offerFooter}>
-                    <Pressable
-                      onPress={() => handleCopyCode(offer.code)}
-                      style={styles.codePill}
-                    >
-                      <Text style={styles.codeText}>{offer.code}</Text>
-                      {isCopied ? (
-                        <Check size={14} color="#2E9E5B" />
-                      ) : (
-                        <Copy size={14} color="#6B35A6" />
-                      )}
-                    </Pressable>
+                    {offer.promoCode ? (
+                      <Pressable
+                        onPress={() => handleCopyCode(offer.promoCode)}
+                        style={styles.codePill}
+                      >
+                        <Text style={styles.codeText}>{offer.promoCode}</Text>
+                        {isCopied ? (
+                          <Check size={14} color="#2E9E5B" />
+                        ) : (
+                          <Copy size={14} color="#6B35A6" />
+                        )}
+                      </Pressable>
+                    ) : (
+                      <View style={styles.autoAppliedPill}>
+                        <Text style={styles.autoAppliedText}>Auto-applied Offer</Text>
+                      </View>
+                    )}
 
                     <Pressable
                       onPress={() =>
                         router.push({
                           pathname: '/products',
-                          params: offer.category ? { category: offer.category } : {},
+                          params: {
+                            ...(offer.category && offer.category !== 'All'
+                              ? { category: offer.category }
+                              : {}),
+                            ...(offer.createdByRole === 'shop_owner' && offer.shopName
+                              ? { search: offer.shopName }
+                              : {}),
+                          },
                         })
                       }
                       style={styles.shopDealBtn}
@@ -205,7 +315,7 @@ export default function OffersDealsScreen({ onBack }: OffersDealsScreenProps) {
                 <Tag size={28} color="#8D7BA8" />
                 <Text style={styles.emptyTitle}>No product deals available right now</Text>
                 <Text style={styles.emptySubtitle}>
-                  Use promo code BAKEFIRST at checkout for 20% off your order.
+                  Check out the special offers above or browse our fresh bakery menu.
                 </Text>
               </View>
             ) : (
@@ -338,10 +448,18 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 3,
   },
+  offerImage: {
+    width: '100%',
+    height: 132,
+    borderRadius: 14,
+    marginBottom: 12,
+  },
   offerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 8,
   },
   offerBadge: {
@@ -357,6 +475,21 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
+  shopTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  shopTagText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#4B2A7B',
+    fontFamily: 'serif',
+  },
   offerTitle: {
     fontSize: 17,
     fontWeight: '700',
@@ -369,6 +502,23 @@ const styles = StyleSheet.create({
     fontFamily: 'serif',
     marginTop: 3,
     lineHeight: 17,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 8,
+  },
+  metaDateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metaInfoText: {
+    fontSize: 11,
+    color: '#6E6782',
+    fontFamily: 'serif',
   },
   offerFooter: {
     flexDirection: 'row',
@@ -393,6 +543,18 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#5B2D90',
     letterSpacing: 0.8,
+  },
+  autoAppliedPill: {
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  autoAppliedText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#5D3296',
+    fontFamily: 'serif',
   },
   shopDealBtn: {
     backgroundColor: '#7046A5',
@@ -431,16 +593,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: 10,
   },
   productCard: {
-    width: '48.5%',
+    width: '48.2%',
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#EFE6FA',
     overflow: 'hidden',
-    marginBottom: 10,
+    marginBottom: 12,
     shadowColor: '#4E2A84',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.08,

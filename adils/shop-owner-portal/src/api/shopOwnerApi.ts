@@ -24,6 +24,38 @@ export interface ShopOwnerWarning {
   createdAt: string;
 }
 
+export type ShopDealDiscountType = 'percentage' | 'fixed' | 'free_delivery';
+
+export interface ShopDeal {
+  _id: string;
+  title: string;
+  description: string;
+  eventTag: string;
+  promoCode: string;
+  discountType: ShopDealDiscountType;
+  discountValue: number;
+  badgeText: string;
+  minOrderAmount: number;
+  category: string;
+  image?: string;
+  expiresAt?: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface UpsertShopDealInput {
+  title: string;
+  description: string;
+  promoCode: string;
+  discountType: ShopDealDiscountType;
+  discountValue: number;
+  minOrderAmount: number;
+  category: string;
+  image?: string;
+  expiresAt?: string | null;
+  isActive: boolean;
+}
+
 export interface ShopProduct {
   _id: string;
   id: string;
@@ -248,4 +280,26 @@ export const shopOwnerApi = {
     request<ShopOwnerWarning>(`/api/v1/shop-owner/warnings/${warningId}/acknowledge`, {
       method: 'PATCH',
     }),
+
+  getDeals: () => request<ShopDeal[]>('/api/v1/shop-owner/deals'),
+
+  createDeal: (payload: UpsertShopDealInput | FormData) =>
+    request<ShopDeal>('/api/v1/shop-owner/deals', {
+      method: 'POST',
+      body: payload instanceof FormData ? payload : JSON.stringify(payload),
+    }),
+
+  updateDeal: (id: string, payload: UpsertShopDealInput | FormData) =>
+    request<ShopDeal>(`/api/v1/shop-owner/deals/${id}`, {
+      method: 'PUT',
+      body: payload instanceof FormData ? payload : JSON.stringify(payload),
+    }),
+
+  toggleDeal: (id: string) =>
+    request<ShopDeal>(`/api/v1/shop-owner/deals/${id}/toggle`, {
+      method: 'PATCH',
+    }),
+
+  deleteDeal: (id: string) =>
+    request<null>(`/api/v1/shop-owner/deals/${id}`, { method: 'DELETE' }),
 };

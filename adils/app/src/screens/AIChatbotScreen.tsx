@@ -289,7 +289,9 @@ export default function AIChatbotScreen({ onClose, onOpenCourse }: AIChatbotScre
       const botMsg: ChatMessage = {
         id: data?.message_id || `a_${Date.now()}`,
         role: 'assistant',
-        text: data?.answer || 'Sorry, I do not have this information yet.',
+        text:
+          data?.answer ||
+          "I'm here to assist you with BakeHouse & baking! Please ask about verified recipes, ingredients, shop cakes & prices, baking courses, or your orders, and I'll be happy to help.",
         citations: data?.citations || [],
         tutorial_links: data?.tutorial_links || [],
         products: data?.products || [],
@@ -320,11 +322,14 @@ export default function AIChatbotScreen({ onClose, onOpenCourse }: AIChatbotScre
 
   const formatCleanText = (raw: string) =>
     raw
+      .replace(/^\s*[-_*]{3,}\s*$/gm, '')
+      .replace(/^\s*[-*]\s+/gm, '• ')
       .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/\*([^*\n]+)\*/g, '$1')
       .replace(/~~(.*?)~~/g, '$1')
       .replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1$2')
       .replace(/^#{1,6}\s+/gm, '')
-      .replace(/^\s*[-*]\s+/gm, '• ')
+      .replace(/\n{3,}/g, '\n\n')
       .trim();
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {

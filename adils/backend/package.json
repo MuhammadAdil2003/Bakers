@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
+    "dev": "node src/utils/dev-runner.js",
+    "dev:server": "node --watch src/server.js",
+    "model": "C:\\llama-cpp\\bin\\llama-server.exe -m C:\\llama-cpp\\models\\Qwen3-1.7B-Q4_K_M.gguf --host 127.0.0.1 --port 8088 -c 4096 -np 1 -t 4",
     "seed": "node src/utils/seeder.js --seed",
     "seed:courses": "node src/utils/seed-courses.js",
     "seed:admin": "node src/utils/seeder.js --admin",

@@ -31,6 +31,18 @@ export function getConcurrencyState() {
   return { activeCount, queued: waitQueue.length, maxConcurrency: MAX_CONCURRENCY };
 }
 
+function cleanEvidenceText(chunk) {
+  let body = String(chunk.text || '');
+  if (chunk.entity_type === 'baking_knowledge') {
+    const firstNl = body.indexOf('\n');
+    if (firstNl !== -1) {
+      const heading = chunk.metadata?.heading ? `${chunk.metadata.heading}\n` : '';
+      body = heading + body.slice(firstNl + 1);
+    }
+  }
+  return body.trim();
+}
+
 export async function generateWithLocalLlama({
   userMessage,
   language,
@@ -53,7 +65,7 @@ export async function generateWithLocalLlama({
   const usedChunks = [];
   let used = 0;
   for (const c of evidenceChunks) {
-    const block = `[Source: ${c.entity_id} | ${c.title} - ${c.section}]\n${String(c.text || '').slice(0, perChunkChars)}`;
+    const block = cleanEvidenceText(c).slice(0, perChunkChars);
     if (used + block.length > totalChars) {
       if (blocks.length === 0) {
         blocks.push(block.slice(0, totalChars));
@@ -73,8 +85,8 @@ export async function generateWithLocalLlama({
     ? `\n[Deterministic Calculator Result]\n${JSON.stringify(calculatorResult)}`
     : '';
 
-  // No system prompt and no hard-coded rules: the model receives only the approved evidence and
-  // the question. "/no_think" only switches off Qwen3's thinking mode.
+  // Grounded generation from context without leaking book/page/source metadata.
+  // "/no_think" switches off Qwen3's thinking mode.
   await acquireSlot();
   const startMs = Date.now();
   try {
@@ -88,8 +100,13 @@ export async function generateWithLocalLlama({
         max_tokens: maxTokens,
         messages: [
           {
+            role: 'system',
+            content:
+              'You are Smart Baking AI, a helpful baking and BakeHouse assistant. Answer directly, clearly, and naturally using only the facts in the context. Never mention sources, books, page numbers, documents, or phrases like "based on the information provided", "from the same book", or "according to the context".',
+          },
+          {
             role: 'user',
-            content: `Evidence:\n${evidenceText}${calcText}\n\nQuestion: ${userMessage} /no_think`,
+            content: `Context:\n${evidenceText}${calcText}\n\nQuestion: ${userMessage} /no_think`,
           },
         ],
       }),

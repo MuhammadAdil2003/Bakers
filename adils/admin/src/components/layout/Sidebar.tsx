@@ -10,7 +10,6 @@ import {
   BookOpenCheck,
   Calculator,
   BookOpen,
-  Image as ImageIcon,
   Bell,
   Settings,
   User,
@@ -20,6 +19,7 @@ import {
   Sparkles,
   Store,
   AlertTriangle,
+  Tag,
 } from 'lucide-react';
 import { dashboardApi } from '../../api/dashboardApi';
 import { notificationsApi } from '../../api/notificationsApi';
@@ -187,6 +187,11 @@ export function Sidebar({
               {!isCollapsed && <span>Products</span>}
             </NavLink>
 
+            <NavLink to="/admin/deals" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Special Deals' : undefined}>
+              <Tag className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>Special Deals</span>}
+            </NavLink>
+
             <NavLink to="/admin/orders" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Orders' : undefined}>
               {({ isActive }) => (
                 <>
@@ -242,11 +247,6 @@ export function Sidebar({
             <NavLink to="/admin/knowledge-base" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Knowledge Base' : undefined}>
               <BookOpen className="w-4 h-4 shrink-0" />
               {!isCollapsed && <span>Knowledge Base</span>}
-            </NavLink>
-
-            <NavLink to="/admin/media" onClick={onCloseMobile} className={navItemClass} title={isCollapsed ? 'Media' : undefined}>
-              <ImageIcon className="w-4 h-4 shrink-0" />
-              {!isCollapsed && <span>Media</span>}
             </NavLink>
           </div>
         </div>

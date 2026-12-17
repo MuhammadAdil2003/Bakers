@@ -2,6 +2,7 @@ import { User } from '../users/user.model.js';
 import { Product } from '../products/product.model.js';
 import { AuditLog } from '../admin/auditLog.model.js';
 import { ShopWarning } from '../complaints/shopWarning.model.js';
+import { Deal } from '../deals/deal.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { generateToken } from '../../utils/generateToken.js';
 import { sanitizeUser } from '../../utils/sanitize.js';
@@ -166,6 +167,7 @@ export class ShopOwnerService {
     const shopName = user.shop?.name || user.name;
     await Product.deleteMany({ shopOwner: user._id });
     await ShopWarning.deleteMany({ shopOwner: user._id });
+    await Deal.deleteMany({ shopOwner: user._id });
     await User.deleteOne({ _id: user._id });
 
     if (adminUser) {

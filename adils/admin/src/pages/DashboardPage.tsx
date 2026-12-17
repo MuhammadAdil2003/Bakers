@@ -28,7 +28,6 @@ import {
   TrendingUp,
   Plus,
   RefreshCw,
-  Upload,
 } from 'lucide-react';
 
 export function DashboardPage() {
@@ -125,15 +124,6 @@ export function DashboardPage() {
           >
             <GraduationCap className="w-3.5 h-3.5 text-amber-200" />
             <span>Create Course</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('/admin/media')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 text-xs font-medium transition-colors"
-          >
-            <Upload className="w-3.5 h-3.5 text-amber-200" />
-            <span>Media</span>
           </button>
           </div>
         </div>

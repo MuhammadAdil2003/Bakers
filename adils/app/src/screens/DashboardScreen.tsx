@@ -110,10 +110,44 @@ export default function DashboardScreen({ onLogout, onNavigateDetails }: Dashboa
   const [featuredProducts, setFeaturedProducts] = useState<CatalogProduct[]>([]);
   const [featuredProductsLoading, setFeaturedProductsLoading] = useState(true);
   const [featuredProductsError, setFeaturedProductsError] = useState(false);
+  const [specialDeals, setSpecialDeals] = useState<
+    {
+      _id: string;
+      title: string;
+      description: string;
+      promoCode: string;
+      badgeText: string;
+      category: string;
+      image: string;
+      shopName: string;
+      createdByRole: 'admin' | 'shop_owner';
+    }[]
+  >([]);
+  const [activeSpecialDealIndex, setActiveSpecialDealIndex] = useState(0);
+  const specialDealsSliderRef = React.useRef<ScrollViewInstance>(null);
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
   const promoSliderRef = React.useRef<ScrollViewInstance>(null);
   const promoBannerWidth = Math.max(screenWidth - 32, 1);
   const greetingName = user?.name?.trim().split(/\s+/)[0] || 'Arsalan';
+
+  const resolveMediaUrl = (uri?: string) => {
+    if (!uri) return '';
+    if (uri.startsWith('/')) {
+      const origin = apiClient.defaults.baseURL?.replace(/\/api\/v1\/?$/, '') || '';
+      return `${origin}${uri}`;
+    }
+    return uri;
+  };
+
+  const fetchSpecialDeals = React.useCallback(async () => {
+    try {
+      const response = await apiClient.get('/deals');
+      const list = Array.isArray(response.data?.data) ? response.data.data : [];
+      setSpecialDeals(list);
+    } catch {
+      // keep existing deals on transient error
+    }
+  }, []);
 
   const fetchFeaturedProducts = React.useCallback(async () => {
     setFeaturedProductsLoading(true);
@@ -134,7 +168,8 @@ export default function DashboardScreen({ onLogout, onNavigateDetails }: Dashboa
   useFocusEffect(
     React.useCallback(() => {
       void fetchFeaturedProducts();
-    }, [fetchFeaturedProducts])
+      void fetchSpecialDeals();
+    }, [fetchFeaturedProducts, fetchSpecialDeals])
   );
 
   React.useEffect(() => {
@@ -560,6 +595,126 @@ export default function DashboardScreen({ onLogout, onNavigateDetails }: Dashboa
                     <Text style={styles.productsRetryText}>Try again</Text>
                   </Pressable>
                 )}
+              </View>
+            )}
+
+            {/* Baker & Special Offers Slider (positioned below Featured Items) */}
+            {specialDeals.length > 0 && (
+              <View style={styles.specialDealsSection}>
+                <View style={styles.sectionHeaderRow}>
+                  <View style={styles.sectionTitleGroup}>
+                    <View style={styles.sectionAccent} />
+                    <Text style={styles.sectionTitle}>Special Offers</Text>
+                  </View>
+                  <Pressable onPress={() => handleSelectDrawerRoute('offers')} style={styles.seeAllAction}>
+                    <Text style={styles.seeAllLink}>See All</Text>
+                    <ArrowRight size={16} color="#5D3296" strokeWidth={2.2} />
+                  </Pressable>
+                </View>
+
+                <View style={styles.specialDealsSliderWrap}>
+                  <ScrollView
+                    ref={specialDealsSliderRef}
+                    horizontal
+                    pagingEnabled
+                    decelerationRate="fast"
+                    showsHorizontalScrollIndicator={false}
+                    onMomentumScrollEnd={(event) => {
+                      const index = Math.round(event.nativeEvent.contentOffset.x / promoBannerWidth);
+                      setActiveSpecialDealIndex(Math.min(index, specialDeals.length - 1));
+                    }}
+                  >
+                    {specialDeals.map((deal) => {
+                      const dealImg = resolveMediaUrl(deal.image);
+                      return (
+                        <View key={deal._id} style={{ width: promoBannerWidth }}>
+                          <LinearGradient
+                            colors={['#F5ECFF', '#EFE2FB', '#FDF9FF']}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={styles.promoCard}
+                          >
+                            <Image
+                              source={dealImg ? { uri: dealImg } : HOME_BANNERS[0].image}
+                              style={styles.promoImage}
+                              contentFit="cover"
+                            />
+                            <LinearGradient
+                              colors={['#F5ECFF', 'rgba(245,236,255,0.92)', 'rgba(245,236,255,0.0)']}
+                              start={{ x: 0.25, y: 0.5 }}
+                              end={{ x: 0.92, y: 0.5 }}
+                              style={styles.promoImageFade}
+                            />
+                            <View style={styles.promoContent}>
+                              <LinearGradient
+                                colors={['#9E42C8', '#6B34A6']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={styles.promoBadge}
+                              >
+                                <Tag size={12} color="#ffffff" fill="#ffffff" />
+                                <Text style={styles.promoDiscount}>{deal.badgeText || 'SPECIAL'}</Text>
+                              </LinearGradient>
+                              <Text style={styles.promoTitle} numberOfLines={1}>{deal.title}</Text>
+                              <Text style={styles.promoSubtitle} numberOfLines={1}>
+                                {deal.shopName}
+                                {deal.promoCode ? ` · ${deal.promoCode}` : ''}
+                              </Text>
+                              <Pressable
+                                accessibilityRole="button"
+                                onPress={() =>
+                                  router.push({
+                                    pathname: '/products',
+                                    params: {
+                                      ...(deal.category && deal.category !== 'All'
+                                        ? { category: deal.category }
+                                        : {}),
+                                      ...(deal.createdByRole === 'shop_owner' && deal.shopName
+                                        ? { search: deal.shopName }
+                                        : {}),
+                                    },
+                                  })
+                                }
+                                style={styles.promoButtonWrap}
+                              >
+                                <LinearGradient
+                                  colors={['#8442CA', '#642FA0']}
+                                  start={{ x: 0, y: 0 }}
+                                  end={{ x: 1, y: 0 }}
+                                  style={styles.promoButton}
+                                >
+                                  <Text style={styles.promoButtonText}>Order Now</Text>
+                                  <ArrowRight size={15} color="#ffffff" strokeWidth={2.4} />
+                                </LinearGradient>
+                              </Pressable>
+                              {specialDeals.length > 1 && (
+                                <View style={styles.promoDots}>
+                                  {specialDeals.map((d, dotIndex) => (
+                                    <Pressable
+                                      key={d._id}
+                                      hitSlop={8}
+                                      onPress={() => {
+                                        specialDealsSliderRef.current?.scrollTo({
+                                          x: dotIndex * promoBannerWidth,
+                                          animated: true,
+                                        });
+                                        setActiveSpecialDealIndex(dotIndex);
+                                      }}
+                                      style={[
+                                        styles.promoDot,
+                                        activeSpecialDealIndex === dotIndex && styles.promoDotActive,
+                                      ]}
+                                    />
+                                  ))}
+                                </View>
+                              )}
+                            </View>
+                          </LinearGradient>
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
               </View>
             )}
           </ScrollView>
@@ -1074,17 +1229,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: 'serif',
   },
+  specialDealsSection: {
+    marginTop: 10,
+    marginBottom: 14,
+  },
+  specialDealsSliderWrap: {
+    paddingHorizontal: 16,
+  },
   productsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     paddingHorizontal: 16,
     justifyContent: 'space-between',
-    gap: 10,
   },
   productCard: {
     backgroundColor: '#ffffff',
     borderRadius: 22,
-    width: '48.5%',
+    width: '48.2%',
     overflow: 'hidden',
     marginBottom: 12,
     borderWidth: 1,

@@ -4,7 +4,9 @@ import { validateGeneratedAnswer } from '../src/modules/chatbot/chatbot.validati
 
 describe('Chatbot fixed reply, scaling and evidence checks', () => {
   test('Fixed abstention constant matches spec', () => {
-    expect(FIXED_ABSTENTION_MESSAGE).toBe('Sorry, I do not have this information yet.');
+    expect(FIXED_ABSTENTION_MESSAGE).toBe(
+      "I'm here to assist you with BakeHouse & baking! Please ask about verified recipes, ingredients, shop cakes & prices, baking courses, or your orders, and I'll be happy to help."
+    );
   });
 
   test('Deterministic recipe scaling', () => {

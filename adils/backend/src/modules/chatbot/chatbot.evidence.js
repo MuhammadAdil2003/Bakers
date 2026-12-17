@@ -25,6 +25,7 @@ const FLOOR = {
   products: num('CHAT_PRODUCT_MIN_SIMILARITY', 0.4),
   learning: num('CHAT_SUGGEST_MIN_SIMILARITY', 0.3),
   personal: num('CHAT_PERSONAL_MIN_SIMILARITY', 0.4),
+  assistant: num('CHAT_ASSISTANT_MIN_SIMILARITY', 0.55),
 };
 // A source is kept only when it is this close to the best-scoring source.
 const SOURCE_MARGIN = num('CHAT_SOURCE_MARGIN', 0.2);
@@ -170,20 +171,69 @@ async function personalSources(questionVector, userId) {
   return out;
 }
 
+const ASSISTANT_EXEMPLARS = [
+  'hi',
+  'hello',
+  'hey',
+  'good morning',
+  'assalam o alaikum',
+  'how are you',
+  'who are you',
+  'tell me about yourself',
+  'what can you do',
+  'how can you help me',
+  'aap kya kar sakte ho',
+];
+
+const ASSISTANT_PROFILE_TEXT = [
+  'Assistant profile: Smart Baking AI (BakeHouse assistant).',
+  'What I can help you with:',
+  '- Baking recipes, ingredients, measurements, oven temperatures, and step-by-step instructions.',
+  '- Live shop products, cake prices, discounts, and stock availability.',
+  '- Baking courses and video tutorials.',
+  '- Checking your own orders, custom cake requests, and course enrollments.',
+].join('\n');
+
+/** Conversational fallback for greetings and capability questions when no domain source matches. */
+async function assistantSource(questionVector) {
+  let score = 0;
+  for (let i = 0; i < ASSISTANT_EXEMPLARS.length; i += 1) {
+    const vec = await vectorFor(`assistant:ex:${i}`, 'v1', ASSISTANT_EXEMPLARS[i]);
+    score = Math.max(score, cosine(questionVector, vec));
+  }
+  return {
+    kind: 'assistant',
+    score,
+    chunk: {
+      entity_id: 'live:assistant',
+      version_id: '',
+      title: 'Smart Baking AI',
+      section: 'Assistant Overview',
+      text: ASSISTANT_PROFILE_TEXT,
+    },
+  };
+}
+
 /**
  * Returns the sources relevant to the message, best first, plus all learning items
  * (used as suggestions when nothing answers).
  */
 export async function gatherEvidence({ message, userId, previousItem = null }) {
   const questionVector = await embedText(message);
-  const [knowledge, products, learning, personal] = await Promise.all([
+  const [knowledge, products, learning, personal, assistant] = await Promise.all([
     knowledgeSource(message, questionVector, previousItem),
     productSource(questionVector),
     learningSource(questionVector),
     personalSources(questionVector, userId),
+    assistantSource(questionVector),
   ]);
 
-  const candidates = [knowledge, products, learning, ...personal].filter((s) => s.score >= FLOOR[s.kind]);
+  const domainCandidates = [knowledge, products, learning, ...personal].filter((s) => s.score >= FLOOR[s.kind]);
+  const candidates = domainCandidates.length
+    ? domainCandidates
+    : assistant.score >= FLOOR.assistant
+      ? [assistant]
+      : [];
   const best = Math.max(0, ...candidates.map((s) => s.score));
   const selected = candidates
     .filter((s) => s.score >= best - SOURCE_MARGIN)
@@ -196,6 +246,7 @@ export async function gatherEvidence({ message, userId, previousItem = null }) {
       knowledge: Number(knowledge.score.toFixed(3)),
       products: Number(products.score.toFixed(3)),
       learning: Number(learning.score.toFixed(3)),
+      assistant: Number(assistant.score.toFixed(3)),
       ...Object.fromEntries(personal.map((p) => [p.chunk.entity_id, Number(p.score.toFixed(3))])),
     },
   };

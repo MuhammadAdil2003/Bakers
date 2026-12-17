@@ -5,6 +5,8 @@ import {
   getPopularProducts,
   getOrdersBreakdown,
   getAuditLogs,
+  updateAdminProfile,
+  changeAdminPassword,
 } from './admin.controller.js';
 import { protect } from '../../middlewares/auth.middleware.js';
 import { authorize } from '../../middlewares/role.middleware.js';
@@ -19,6 +21,8 @@ router.get('/dashboard/revenue', getRevenueStats);
 router.get('/dashboard/popular-products', getPopularProducts);
 router.get('/dashboard/orders', getOrdersBreakdown);
 router.get('/audit-logs', getAuditLogs);
+router.put('/profile', updateAdminProfile);
+router.put('/profile/password', changeAdminPassword);
 
 export default router;
 

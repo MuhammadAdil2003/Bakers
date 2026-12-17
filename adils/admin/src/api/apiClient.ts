@@ -107,8 +107,9 @@ async function request<T>(
   const url = `${API_BASE_URL}${endpoint}`;
   const token = getStoredToken();
 
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     Accept: 'application/json',
     ...(options.headers as Record<string, string>),
   };
@@ -174,14 +175,14 @@ export const apiClient = {
   post<T>(endpoint: string, body?: any): Promise<T> {
     return request<T>(endpoint, {
       method: 'POST',
-      body: body ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     });
   },
 
   put<T>(endpoint: string, body?: any): Promise<T> {
     return request<T>(endpoint, {
       method: 'PUT',
-      body: body ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     });
   },
 
